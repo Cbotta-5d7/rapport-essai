@@ -169,6 +169,15 @@
   @keyframes tourne { to { transform:rotate(360deg); } }
   #plein { position:fixed; inset:0; background:#000; z-index:25; display:none; align-items:center; justify-content:center; }
   #plein.ouvert { display:flex; }
+  /* appareil photo intégré (Photos rapide) : pas d'écran « Valider / Retour » */
+  #cam { position:fixed; inset:0; background:#000; z-index:40; display:none; flex-direction:column; }
+  #cam.ouvert { display:flex; }
+  #cam video { flex:1; min-height:0; width:100%; object-fit:cover; background:#000; }
+  #camFlash { position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; transition:opacity .15s; }
+  .cam-bas { height:128px; padding-bottom:env(safe-area-inset-bottom); display:flex; align-items:center; justify-content:space-around; background:#000; }
+  .cam-declic { width:78px; height:78px; border-radius:50%; background:#fff; border:6px solid rgba(255,255,255,.35); background-clip:padding-box; padding:0; }
+  .cam-declic:active { transform:scale(.9); }
+  .cam-btn { width:96px; color:#fff; background:none; border:0; font:700 15px Lato, sans-serif; text-align:center; }
   #plein img { max-width:100%; max-height:100%; }
   .gal-nb-tel { position:absolute; top:-4px; right:-4px; background:var(--rouge); color:#fff; border-radius:999px; font-size:11px; font-weight:800; min-width:18px; height:18px; line-height:18px; padding:0 4px; text-align:center; }
   .gal-nb-tel:empty { display:none; }
@@ -203,6 +212,8 @@
 <div id="toast"></div>
 <div id="chargement"><div class="rond"></div><b id="chargementTexte">Préparation de la photo…</b></div>
 <div id="plein"><img alt=""></div>
+<div id="cam"><video id="camVideo" playsinline muted autoplay></video><div id="camFlash"></div>
+  <div class="cam-bas"><button class="cam-btn" id="camFermer" type="button">✕ Fermer</button><button class="cam-declic" id="camDeclic" type="button" aria-label="Prendre la photo"></button><span class="cam-btn" id="camNb"></span></div></div>
 
 <div id="retouche">
   <div class="rt-haut"><button id="rtAnnuler">Annuler</button><b>Modifier la photo</b><button id="rtOk">✓ OK</button></div>
@@ -249,7 +260,7 @@ setTimeout(function () {
 </script>
 <script>
 'use strict';
-const VERSION = '1.17.0';
+const VERSION = '1.18.0';
 const PROPRIETAIRE = 'Cbotta-5d7', DEPOT = 'rapport-essai-donnees', API = 'https://api.github.com';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -350,6 +361,8 @@ let vue = { e: 'accueil' };
 function aller(v, remplacer) { vue = v; if (remplacer) history.replaceState(v, ''); else history.pushState(v, ''); afficher(); window.scrollTo(0, 0); }
 window.addEventListener('popstate', ev => {
   // retouche photo : le retour ne concerne qu'elle (la fenêtre du commentaire reste ouverte)
+  if (CAM.retourInterne) { CAM.retourInterne = false; return; }
+  if ($('cam').classList.contains('ouvert')) { camArreter(); return; }
   if (RT.sansRetour) { RT.sansRetour = false; return; }
   if ($('plein').classList.contains('ouvert')) { $('plein').classList.remove('ouvert'); return; }
   if ($('retouche').classList.contains('ouvert')) { $('retouche').classList.remove('ouvert'); if (RT.fini) { const f = RT.fini; RT.fini = null; f(null); } return; }
@@ -931,7 +944,7 @@ $('plein').onclick = () => { if (history.state && history.state.plein) history.b
 
 /* ---------------------------------------------------------------- feuilles (saisie) */
 function ouvrir(html) { $('feuille').innerHTML = html; $('fond').classList.add('ouvert'); }
-function fermer() { $('fond').classList.remove('ouvert'); $('feuille').innerHTML = ''; }
+function fermer() { $('fond').classList.remove('ouvert'); $('feuille').innerHTML = ''; if (typeof CAM !== 'undefined' && CAM.flux && !$('cam').classList.contains('ouvert')) camArreter(); }
 $('fond').addEventListener('click', e => { if (e.target === $('fond')) fermer(); });
 function feuilleElement(x) {
   ouvrir(`<h2>${x.type === 'photo' ? 'Commentaire de la photo' : 'Commentaire'}</h2>
@@ -1039,7 +1052,7 @@ async function listeGalerie() {
 }
 async function majNbGalerie() { try { const n = (await listeGalerie()).length; $('galNbTel').textContent = n || ''; } catch (_) {} }
 async function ecranGalerie() {
-  titre('Galerie', 'Photos rapides à ranger sur le PC');
+  titre('Galerie des photos en attente', 'Photos rapides à ranger sur le PC');
   const l = await listeGalerie(); $('galNbTel').textContent = l.length || '';
   $('ecran').innerHTML = `<button class="b plein large" id="galRafale" style="margin-bottom:14px">📷 Photos rapide</button>`
     + (l.length ? `<div class="gal-grille">${l.map(i => `<div class="gal-tel" data-galid="${esc(i.g.id)}"><img data-galimg="${esc(i.g.id)}" alt="">${i.recu ? '' : '<span class="etat">⏳ envoi…</span>'}
@@ -1064,7 +1077,41 @@ async function ecranGalerie() {
    d'où on les glisse ensuite dans les rapports */
 const GAL_ID = '__galerie';
 let rafaleN = 0;
-function rafale(debut) { if (debut) rafaleN = 0; photosPour = 'rafale'; $('photo').click(); }
+function rafale(debut) {
+  if (debut) rafaleN = 0;
+  photosPour = 'rafale';
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return $('photo').click();
+  camOuvrir().catch(() => { camArreter(); $('photo').click(); }); // caméra refusée : appareil photo du téléphone
+}
+/* appareil photo DANS l'appli : un appui = une photo, la légende s'affiche aussitôt */
+const CAM = { flux: null, retourInterne: false, occupe: false };
+async function camOuvrir() {
+  $('camNb').textContent = rafaleN ? rafaleN + ' photo' + (rafaleN > 1 ? 's' : '') : '';
+  $('cam').classList.add('ouvert');
+  if (!(history.state && history.state.cam)) history.pushState({ cam: 1, vue }, '');
+  if (!CAM.flux || !CAM.flux.active) {
+    CAM.flux = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 3264 }, height: { ideal: 2448 } } });
+    $('camVideo').srcObject = CAM.flux;
+  }
+  try { await $('camVideo').play(); } catch (e) {}
+}
+function camCacher() { $('cam').classList.remove('ouvert'); if (history.state && history.state.cam) { CAM.retourInterne = true; history.back(); } }
+function camArreter() { $('cam').classList.remove('ouvert'); if (CAM.flux) CAM.flux.getTracks().forEach(p => p.stop()); CAM.flux = null; $('camVideo').srcObject = null; }
+async function camDeclic() {
+  const v = $('camVideo'); if (CAM.occupe || !v.videoWidth) return; CAM.occupe = true;
+  const fl = $('camFlash'); fl.style.opacity = '.85'; setTimeout(() => fl.style.opacity = '0', 110);
+  try {
+    const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+    c.getContext('2d').drawImage(v, 0, 0);
+    const b = await new Promise((ok, ko) => c.toBlob(x => x ? ok(x) : ko(new Error('image vide')), 'image/jpeg', 0.92));
+    camCacher();
+    await rafalePhoto([new File([b], 'photo.jpg', { type: 'image/jpeg', lastModified: Date.now() })]);
+  } catch (e) { alert('Photo non prise : ' + e.message); }
+  finally { CAM.occupe = false; }
+}
+$('camDeclic').onclick = camDeclic;
+$('camFermer').onclick = () => { camCacher(); camArreter(); if (rafaleN) { if (vue.e === 'galerie') afficher(); majNbGalerie(); } };
+document.addEventListener('visibilitychange', () => { if (document.hidden && CAM.flux) { camCacher(); camArreter(); } });
 async function assurerGalerie() { if (!(await lire('rapports', GAL_ID))) await ecrire('rapports', { id: GAL_ID, titre: 'GALERIE', galerie: true, creeLe: new Date().toISOString() }); }
 async function rafalePhoto(fichiers) {
   $('chargementTexte').textContent = 'Préparation de la photo…'; $('chargement').classList.add('ouvert');
@@ -1085,6 +1132,7 @@ function feuilleRafale(x) {
     <label class="ch"><textarea id="fTexte" placeholder="Légende (facultatif)"></textarea></label>
     <div class="duo"><button class="b" id="fFini">✓ Terminer</button><button class="b plein" id="fSuite" style="flex:2">📷 Photo suivante</button></div>`);
   $('fApercu').src = URL.createObjectURL(x.vignette);
+  setTimeout(() => { try { $('fTexte').focus(); } catch (e) {} }, 50);
   $('fRetouche').onclick = async () => {
     try {
       const a = await lire('elements', x.id); if (!a) return;
@@ -1101,7 +1149,7 @@ function feuilleRafale(x) {
   };
   const legende = async () => { const t = $('fTexte').value.trim(); if (!t) return; const a = await lire('elements', x.id); if (a) { a.texte = t; modifie(a); await ecrire('elements', a); } };
   $('fSuite').onclick = async () => { rafale(false); await legende(); fermer(); }; // l'appareil photo s'ouvre tout de suite (geste de l'utilisateur)
-  $('fFini').onclick = async () => { await legende(); fermer(); if (vue.e === 'galerie') afficher(); majNbGalerie(); toast('✓ ' + rafaleN + ' photo' + (rafaleN > 1 ? 's' : '') + ' envoyée' + (rafaleN > 1 ? 's' : '') + ' dans la galerie du PC'); };
+  $('fFini').onclick = async () => { await legende(); fermer(); camArreter(); if (vue.e === 'galerie') afficher(); majNbGalerie(); toast('✓ ' + rafaleN + ' photo' + (rafaleN > 1 ? 's' : '') + ' envoyée' + (rafaleN > 1 ? 's' : '') + ' dans la galerie du PC'); };
 }
 function feuilleCommentaire(photos, valider, titreF, retoucher) {
   ouvrir(`<h2>${esc(titreF)}</h2><div class="ph-boite"><img class="apercu" id="fApercu" alt=""><button class="ph-retouche" id="fRetouche" type="button"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 2v14a2 2 0 0 0 2 2h14'/><path d='M18 22V8a2 2 0 0 0-2-2H2'/></svg>Modifier la photo</button></div>
