@@ -27,6 +27,10 @@
   .carte { background:#fff; border-radius:14px; box-shadow:0 1px 3px rgba(0,0,0,.07); overflow:hidden; margin-bottom:10px; }
   .ligne { display:flex; align-items:center; gap:12px; padding:14px 14px; border-bottom:1px solid #f0eef7; width:100%; background:none; border-left:0; border-right:0; border-top:0; text-align:left; }
   .ligne:last-child { border-bottom:0; }
+  /* liste des rapports : une carte bien séparée par rapport */
+  .carte:has(> .ligne[data-rap]) { background:none; box-shadow:none; overflow:visible; border-radius:0; }
+  .ligne[data-rap] { background:#fff; border:0; border-left:5px solid var(--nuit); border-radius:14px; box-shadow:0 1px 5px rgba(21,11,78,.12); margin-bottom:12px; padding:16px 14px; }
+  .ligne[data-rap]:last-child { margin-bottom:0; }
   .ligne .t { flex:1; min-width:0; }
   .ligne .t b { display:block; color:var(--nuit); font-size:16.5px; }
   .ligne .t span { display:block; font-size:13px; color:var(--doux); margin-top:2px; }
@@ -162,7 +166,7 @@ setTimeout(function () {
 </script>
 <script>
 'use strict';
-const VERSION = '1.8.0';
+const VERSION = '1.9.0';
 const PROPRIETAIRE = 'Cbotta-5d7', DEPOT = 'rapport-essai-donnees', API = 'https://api.github.com';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -210,7 +214,7 @@ function modifie(x) { x.revTel = (x.revTel || 0) + 1; x.modifiedAt = Date.now();
 let relance = false;
 function envoiAuto(delai) {
   clearTimeout(envoiAuto.t);
-  envoiAuto.t = setTimeout(() => { if (enCours) relance = true; else transferer(); }, delai || 1500);
+  envoiAuto.t = setTimeout(() => { if (enCours) relance = true; else transferer(); }, delai || 600);
 }
 
 /* ---------------------------------------------------------------- configuration publiée par le PC (catégories + rapports) */
@@ -232,6 +236,7 @@ async function lireConfig() {
         if (r.headers.get('ETag')) etags[f] = r.headers.get('ETag');
         const j = await r.json();
         if (champ === 'categories') { const t = JSON.stringify({ entete: j.entete || {}, miseEnPage: j.miseEnPage || {} }); if (localStorage.getItem('re_impr') !== t) { localStorage.setItem('re_impr', t); change = true; } }
+        if (champ === 'rapports') { const t = JSON.stringify(j.retires || []); if (localStorage.getItem('re_retires') !== t) { localStorage.setItem('re_retires', t); change = true; } }
         if (Array.isArray(j[champ])) { const t = JSON.stringify(j[champ]); if (localStorage.getItem(k) !== t) { localStorage.setItem(k, t); change = true; } }
       }
     } catch (_) {}
@@ -253,7 +258,7 @@ async function suivrePC() {
   rafraichissement = true; suivrePC.attente = false;
   try { await afficher(); } finally { rafraichissement = false; }
 }
-setInterval(() => { if (suivrePC.attente && !$('fond').classList.contains('ouvert')) { suivrePC.attente = false; rafraichissement = true; afficher().finally(() => rafraichissement = false); } else suivrePC(); }, 5000);
+setInterval(() => { if (suivrePC.attente && !$('fond').classList.contains('ouvert')) { suivrePC.attente = false; rafraichissement = true; afficher().finally(() => rafraichissement = false); } else suivrePC(); }, 2500);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) suivrePC(); });
 
 /* ---------------------------------------------------------------- navigation (le bouton retour du téléphone fonctionne) */
@@ -302,6 +307,7 @@ function bandeauInstall() {
 // rapport supprimé sur le PC : il n'est plus dans la liste publiée → on ne le propose plus
 // (sauf s'il reste des saisies à envoyer, ou s'il vient d'être envoyé et que le PC ne l'a pas encore rangé)
 function supprimeSurPC(r, enAttente) {
+  try { if ((JSON.parse(localStorage.getItem('re_retires')) || []).includes(r.id)) return true; } catch (_) {} // supprimé ou archivé sur le PC
   if (localStorage.getItem('re_rapports') === null) return false;
   if (rapportsDistants().some(d => d.id === r.id)) return false;
   if (r.aEnvoyer || enAttente.has(r.id)) return false;
@@ -349,7 +355,8 @@ function ligneRapport(r) {
 function lierRapports() { $('ecran').querySelectorAll('[data-rap]').forEach(b => b.onclick = () => ouvrirRapport(b.dataset.rap)); }
 async function tousLesRapports() {
   const locaux = await mesRapports(), m = new Map();
-  for (const r of rapportsDistants()) m.set(r.id, Object.assign({}, r));
+  let ret = []; try { ret = JSON.parse(localStorage.getItem('re_retires')) || []; } catch (_) {}
+  for (const r of rapportsDistants()) if (!ret.includes(r.id)) m.set(r.id, Object.assign({}, r));
   for (const r of locaux) if (!m.has(r.id) && r.local) m.set(r.id, r); else if (m.has(r.id)) m.get(r.id).nbSec = r.nbSec;
   return [...m.values()];
 }
@@ -586,16 +593,16 @@ function blocsA4(p) {
   for (const c of p.cats || []) {
     if (!c.secs || !c.secs.length) continue;
     b.push({ html: `<h2 class="cat">${esc(c.nom)}</h2>`, lie: true });
+    // toutes les photos de la catégorie se suivent (plus de coupure par section)
+    let photos = [];
+    const vider = () => {
+      for (let i = 0; i < photos.length; i += n) b.push({ html: `<div class="g" style="grid-template-columns:repeat(${n},1fr)">${photos.slice(i, i + n).join('')}</div>` });
+      photos = [];
+    };
     for (const s of c.secs) {
-      // section sans titre : aucun mot « Section » inventé, on n'écrit rien
-      const tete = (s.titre ? `<h3>${esc(s.titre)}<span>${esc(s.meta || '')}</span></h3>` : '')
-        + (s.question && s.reponse ? `<p class="q"><b>${esc(s.question)} :</b> ${esc(s.reponse)}</p>` : (s.reponse ? `<p class="q">${esc(s.reponse)}</p>` : ''));
-      if (tete || s.attrs) b.push({ html: `<div ${s.attrs || ''}>${tete}</div>`, lie: true });
-      let photos = [];
-      const vider = () => {
-        for (let i = 0; i < photos.length; i += n) b.push({ html: `<div class="g" style="grid-template-columns:repeat(${n},1fr)">${photos.slice(i, i + n).join('')}</div>` });
-        photos = [];
-      };
+      // PAS de titres de section : un éventuel titre ou réponse s'écrit comme un commentaire (date · qui)
+      const txt = [s.titre ? `<b>${esc(s.titre)}</b>` : '', s.reponse ? (s.question ? `<b>${esc(s.question)} :</b> ` : '') + esc(s.reponse) : ''].filter(Boolean).join('<br>');
+      if (txt) { vider(); b.push({ html: `<div class="t" ${s.attrs || ''}>${s.meta ? `<div class="mt">${esc(s.meta)}</div>` : ''}<p>${txt}</p></div>` }); }
       for (const x of s.els || []) {
         if (x.type === 'photo') {
           photos.push(`<figure ${x.attrs || ''}><img src="${esc(x.src || '')}" style="max-height:${hImg}mm"><figcaption>${x.texte ? `<b>${esc(x.texte)}</b>` : ''}${x.meta ? `<span>${esc(x.meta)}</span>` : ''}</figcaption></figure>`);
@@ -606,8 +613,8 @@ function blocsA4(p) {
           paras.forEach((t, i) => b.push({ html: `<div class="t" ${x.attrs || ''}>${i === 0 && x.meta ? `<div class="mt">${esc(x.meta)}</div>` : ''}<p>${esc(t)}</p></div>` }));
         }
       }
-      vider();
     }
+    vider();
   }
   return b;
 }
@@ -695,7 +702,9 @@ async function ecranApercu() {
     const l = items.filter(i => i.sec === s).sort((a, b) => cmpOrdre(a.e, b.e));
     if (!l.length && !s.titre && !s.reponse) continue;
     const q = c.question && s.reponse ? `<span>${esc(c.question)} : <b>${esc(s.reponse)}</b></span>` : (s.reponse ? `<span>${esc(s.reponse)}</span>` : '');
-    h += `<div class="secT${s.masque ? ' masque' : ''}">${s.titre ? '<b>' + esc(s.titre) + '</b>' : ''}${q}</div>` + l.map(carte).join('');
+    // pas de sections : un titre / une réponse éventuels s'affichent comme un commentaire
+    if (s.titre || q) h += `<div class="el${s.masque ? ' masque' : ''}"><div class="m">🕒 ${s.creeLe ? esc(fmtDH(s.creeLe)) : ''}${s.auteur ? ' · ' + esc(s.auteur) : ''}</div><div class="tx">${s.titre ? '<b>' + esc(s.titre) + '</b> ' : ''}${q}</div></div>`;
+    h += l.map(carte).join('');
   }
   const att = items.filter(i => i.attente).sort((a, b) => String(a.e.creeLe).localeCompare(String(b.e.creeLe)));
   if (att.length) h += `<div class="secT"><b>⏳ En cours d'envoi au PC</b></div>` + att.map(carte).join('');
