@@ -56,8 +56,16 @@
   .q b { font-size:16.5px; color:var(--nuit); }
   .actionsSec { position:fixed; left:0; right:0; bottom:calc(76px + env(safe-area-inset-bottom)); padding:0 12px; z-index:9; }
   .actionsSec .duo { max-width:640px; margin:0 auto; }
-  .actionsSec .b { padding:17px 10px; font-size:18px; box-shadow:0 4px 12px rgba(21,11,78,.25); }
+  .actionsSec .b { padding:17px 4px; font-size:16.5px; white-space:nowrap; box-shadow:0 4px 12px rgba(21,11,78,.25); }
+  .actionsSec .duo { gap:8px; }
   .actionsSec .photo { background:var(--vert); color:#fff; }
+  .actionsSec .galerie { background:#fff; color:var(--nuit); }
+  .rapide { background:var(--rouge); color:#fff; border-radius:16px; padding:16px; margin-bottom:14px; box-shadow:0 3px 10px rgba(226,1,26,.3); }
+  .rapide .tt { font-weight:800; font-size:19px; margin-bottom:12px; }
+  .rapide .tt small { display:block; font-weight:400; font-size:13.5px; opacity:.9; margin-top:2px; }
+  .rapide .duo .b { background:#fff; color:var(--rouge); padding:16px 8px; }
+  .apercu { width:100%; max-height:200px; object-fit:cover; border-radius:12px; display:block; margin-bottom:14px; background:#ddd; }
+  .etape { font-size:13px; font-weight:800; color:var(--doux); text-transform:uppercase; letter-spacing:.05em; margin:0 2px 8px; }
   #barre { position:fixed; left:0; right:0; bottom:0; z-index:11; background:#fff; padding:10px 12px calc(10px + env(safe-area-inset-bottom)); box-shadow:0 -2px 10px rgba(0,0,0,.1); }
   #barre .in { max-width:640px; margin:0 auto; display:flex; align-items:center; gap:10px; }
   #transferer { flex:1; border:0; border-radius:12px; padding:15px; font-size:17px; font-weight:800; background:var(--nuit); color:#fff; }
@@ -86,10 +94,12 @@
 </header>
 <main id="ecran"></main>
 <div class="actionsSec cache" id="actionsSec"><div class="duo">
-  <label class="b photo" for="photo" style="text-align:center">📷 Photo</label>
-  <button class="b plein" id="ajTexte">✏️ Commentaire</button>
+  <button class="b photo" data-prendre="photo">📷 Photo</button>
+  <button class="b galerie" data-prendre="galerie">🖼️ Galerie</button>
+  <button class="b plein" id="ajTexte">✏️ Texte</button>
 </div></div>
 <input type="file" id="photo" accept="image/*" capture="environment" hidden>
+<input type="file" id="galerie" accept="image/*" multiple hidden>
 <div id="barre"><div class="in"><button id="transferer" disabled>⬆️ Transférer</button><div id="etatEnvoi"></div></div></div>
 <div id="fond"><div id="feuille"></div></div>
 <div id="toast"></div>
@@ -97,7 +107,7 @@
 
 <script>
 'use strict';
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const PROPRIETAIRE = 'Cbotta-5d7', DEPOT = 'rapport-essai-donnees', API = 'https://api.github.com';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -165,7 +175,7 @@ async function afficher() {
   if (!cle()) return ecranSansCle();
   if (!auteur()) return ecranNom();
   $('retour').classList.toggle('cache', vue.e === 'accueil');
-  const f = { accueil: ecranAccueil, choisir: ecranChoisir, nouveau: ecranNouveau, rapport: ecranRapport, categorie: ecranCategorie, section: ecranSection }[vue.e] || ecranAccueil;
+  const f = { accueil: ecranAccueil, choisir: ecranChoisir, nouveau: ecranNouveau, rapport: ecranRapport, categorie: ecranCategorie, section: ecranCategorie }[vue.e] || ecranAccueil;
   await f();
   majBarre();
 }
@@ -216,7 +226,9 @@ async function ecranAccueil() {
   titre("Rapport d'essai", 'Bonjour ' + auteur());
   const recents = (await mesRapports()).filter(r => !r.cache).slice(0, 6);
   $('ecran').innerHTML = bandeauInstall() + `
-    <p style="margin:4px 4px 14px;font-weight:800;color:var(--nuit);font-size:19px">Que veux-tu faire ?</p>
+    <div class="rapide"><div class="tt">⚡ Ajouter une photo rapidement<small>Photo d'abord, puis le rapport et la catégorie</small></div>
+      <div class="duo"><button class="b" data-prendre="photo">📷 Prendre</button><button class="b" data-prendre="galerie">🖼️ Galerie</button></div></div>
+    <p style="margin:4px 4px 14px;font-weight:800;color:var(--nuit);font-size:19px">Ou :</p>
     <button class="gros" id="gExistant"><span class="i">📂</span><span>Ouvrir un rapport existant<small>Choisir dans la liste</small></span></button>
     <button class="gros plein" id="gNouveau"><span class="i">➕</span><span>Créer un nouveau rapport<small>Même titre que la demande d'essai dans Nexplan</small></span></button>
     ${recents.length ? `<div class="titreBloc">Récemment sur ce téléphone</div><div class="carte">${recents.map(r => ligneRapport(r)).join('')}</div>` : ''}`;
@@ -275,22 +287,43 @@ async function ecranNouveau() {
   };
   setTimeout(() => $('nTitre').focus(), 50);
 }
-async function ouvrirRapport(id, remplacer) {
+// rapport rangé dans la mémoire du téléphone (copié depuis la liste du PC si besoin)
+async function rapportLocal(id) {
   let r = await lire('rapports', id);
-  if (!r) { const d = rapportsDistants().find(x => x.id === id); if (!d) return; r = Object.assign({}, d, { local: false, aEnvoyer: false }); }
+  if (!r) { const d = rapportsDistants().find(x => x.id === id); if (!d) return null; r = Object.assign({}, d, { local: false, aEnvoyer: false }); }
   r.utiliseLe = Date.now(); r.cache = false; await ecrire('rapports', r);
+  return r;
+}
+async function ouvrirRapport(id, remplacer) {
+  if (!await rapportLocal(id)) return;
   aller({ e: 'rapport', id }, remplacer);
+}
+// pas de « section » à créer : une section par rapport, par catégorie et par jour, créée toute seule
+async function sectionAuto(rapportId, catId) {
+  const jour = aujourdhui();
+  const ex = (await lireTout('sections')).find(s => s.rapportId === rapportId && s.categorie === catId && !s.deleted && s.auto === jour);
+  if (ex) return ex.id;
+  const ns = { id: uid(), rapportId, categorie: catId, titre: '', reponse: '', auto: jour, creeLe: new Date().toISOString(), auteur: auteur() };
+  modifie(ns); await ecrire('sections', ns);
+  return ns.id;
+}
+async function ajouterElement(rapportId, catId, champs) {
+  const x = Object.assign({ id: uid(), rapportId, sectionId: await sectionAuto(rapportId, catId), texte: '', creeLe: new Date().toISOString(), auteur: auteur() }, champs);
+  modifie(x); await ecrire('elements', x);
+  return x;
 }
 async function ecranRapport() {
   const r = await lire('rapports', vue.id); if (!r) return aller({ e: 'accueil' }, true);
   titre(r.titre, [fmtJour(r.dateEssai), r.matiere, r.codeSylob].filter(Boolean).join(' · '));
   const secs = (await lireTout('sections')).filter(s => s.rapportId === r.id && !s.deleted);
+  const els = (await lireTout('elements')).filter(x => x.rapportId === r.id && !x.deleted);
   const cats = categories(), ids = new Set(cats.map(c => c.id));
-  const autres = secs.filter(s => !ids.has(s.categorie));
+  const nbDe = test => { const s = new Set(secs.filter(test).map(x => x.id)); return els.filter(x => s.has(x.sectionId)).length; };
+  const nAutres = nbDe(s => !ids.has(s.categorie));
   $('ecran').innerHTML = `<div class="titreBloc">Choisis une catégorie</div><div class="carte">${cats.map(c => {
-    const n = secs.filter(s => s.categorie === c.id).length;
-    return `<button class="ligne" data-cat="${esc(c.id)}"><span class="t"><b>${esc(c.nom)}</b>${c.question ? `<span>${esc(c.question)}</span>` : ''}</span><span class="nb${n ? '' : ' zero'}">${n}</span><span class="chev">›</span></button>`;
-  }).join('')}${autres.length ? `<button class="ligne" data-cat="__autre"><span class="t"><b>Autres</b><span>Catégorie supprimée sur le PC</span></span><span class="nb">${autres.length}</span><span class="chev">›</span></button>` : ''}</div>
+    const n = nbDe(s => s.categorie === c.id);
+    return `<button class="ligne" data-cat="${esc(c.id)}"><span class="t"><b>${esc(c.nom)}</b></span><span class="nb${n ? '' : ' zero'}">${n}</span><span class="chev">›</span></button>`;
+  }).join('')}${nAutres ? `<button class="ligne" data-cat="__autre"><span class="t"><b>Autres</b><span>Catégorie supprimée sur le PC</span></span><span class="nb">${nAutres}</span><span class="chev">›</span></button>` : ''}</div>
   <p style="font-size:13px;color:var(--doux);text-align:center">Tu vois ici ce que <b>ce téléphone</b> a ajouté. Le rapport complet est sur le PC.</p>`;
   $('ecran').querySelectorAll('[data-cat]').forEach(b => b.onclick = () => aller({ e: 'categorie', id: r.id, cat: b.dataset.cat }));
 }
@@ -299,37 +332,20 @@ async function ecranCategorie() {
   const r = await lire('rapports', vue.id); if (!r) return aller({ e: 'accueil' }, true);
   const c = categorie(vue.cat), ids = new Set(categories().map(x => x.id));
   titre(c.nom, r.titre);
-  const secs = (await lireTout('sections')).filter(s => s.rapportId === r.id && !s.deleted && (vue.cat === '__autre' ? !ids.has(s.categorie) : s.categorie === c.id)).sort((a, b) => a.creeLe.localeCompare(b.creeLe));
-  const els = await lireTout('elements');
-  $('ecran').innerHTML = (vue.cat === '__autre' ? '' : `<button class="gros plein" id="nvSec"><span class="i">📷</span><span>Ajouter une photo / commentaire${c.question ? `<small>${esc(c.question)} ?</small>` : ''}</span></button>`) +
-    (secs.length ? `<div class="titreBloc">Sections de ce téléphone</div><div class="carte">${secs.map(s => {
-      const e = els.filter(x => x.sectionId === s.id && !x.deleted), np = e.filter(x => x.type === 'photo').length, nt = e.length - np;
-      return `<button class="ligne" data-sec="${esc(s.id)}"><span class="t"><b>${esc(s.titre || 'Section du ' + fmtDH(s.creeLe))}</b><span>${s.reponse ? esc(s.reponse) + ' · ' : ''}📷 ${np} · ✏️ ${nt}</span></span><span class="chev">›</span></button>`;
-    }).join('')}</div>` : '<div class="vide">Aucune section pour l\'instant.</div>');
-  if ($('nvSec')) $('nvSec').onclick = () => feuilleSection(r, c, null);
-  $('ecran').querySelectorAll('[data-sec]').forEach(b => b.onclick = () => aller({ e: 'section', id: r.id, cat: vue.cat, sec: b.dataset.sec }));
-}
-async function ecranSection() {
-  const r = await lire('rapports', vue.id), s = await lire('sections', vue.sec);
-  if (!r || !s || s.deleted) return history.back();
-  const c = categorie(s.categorie);
-  titre(s.titre || 'Section du ' + fmtDH(s.creeLe), c.nom);
-  const els = (await lireTout('elements')).filter(x => x.sectionId === s.id && !x.deleted).sort((a, b) => a.creeLe.localeCompare(b.creeLe));
-  $('ecran').innerHTML = `<div class="q" id="modSec">${c.question ? `<span>${esc(c.question)}</span><b>${esc(s.reponse || '—')}</b>` : `<span>Section</span><b>${esc(s.titre || 'Sans titre')}</b>`}<span style="margin-top:4px">✏️ Modifier la section</span></div>
-    ${els.length ? els.map(x => `<div class="el" data-el="${esc(x.id)}">${x.type === 'photo' ? `<img data-img="${esc(x.id)}" alt="">` : ''}
+  const secIds = new Set((await lireTout('sections')).filter(s => s.rapportId === r.id && !s.deleted && (vue.cat === '__autre' ? !ids.has(s.categorie) : s.categorie === c.id)).map(s => s.id));
+  const els = (await lireTout('elements')).filter(x => secIds.has(x.sectionId) && !x.deleted).sort((a, b) => a.creeLe.localeCompare(b.creeLe));
+  $('ecran').innerHTML = (els.length ? els.map(x => `<div class="el" data-el="${esc(x.id)}">${x.type === 'photo' ? `<img data-img="${esc(x.id)}" alt="">` : ''}
       <div class="m">🕒 ${esc(fmtDH(x.creeLe))}<span class="etat">${x.aEnvoyer ? '⏳' : '✅'}</span></div>
-      <div class="tx${x.texte ? '' : ' vide2'}">${x.texte ? esc(x.texte) : (x.type === 'photo' ? 'Touche pour ajouter une légende' : '')}</div></div>`).join('')
-      : '<div class="vide">Prends une photo ou écris un commentaire avec les boutons ci-dessous.</div>'}
-    <div style="height:70px"></div>`;
+      <div class="tx${x.texte ? '' : ' vide2'}">${x.texte ? esc(x.texte) : (x.type === 'photo' ? 'Touche pour ajouter un commentaire' : '')}</div></div>`).join('')
+      : '<div class="vide">Ajoute une photo ou un commentaire avec les boutons ci-dessous.</div>') + '<div style="height:70px"></div>';
   for (const x of els) if (x.type === 'photo') { const im = $('ecran').querySelector(`[data-img="${x.id}"]`); const b = x.photo || x.vignette; if (im && b) im.src = URL.createObjectURL(b); }
-  $('modSec').onclick = () => feuilleSection(r, c, s);
   $('ecran').querySelectorAll('[data-el]').forEach(d => d.onclick = ev => {
     const x = els.find(e => e.id === d.dataset.el);
     if (ev.target.tagName === 'IMG' && (x.photo || x.vignette)) { $('plein').querySelector('img').src = ev.target.src; $('plein').classList.add('ouvert'); return; }
     feuilleElement(x);
   });
-  $('actionsSec').classList.remove('cache');
-  window.scrollTo(0, document.body.scrollHeight);
+  if (vue.cat !== '__autre') $('actionsSec').classList.remove('cache');
+  if (els.length) window.scrollTo(0, document.body.scrollHeight);
 }
 $('plein').onclick = () => $('plein').classList.remove('ouvert');
 
@@ -337,31 +353,9 @@ $('plein').onclick = () => $('plein').classList.remove('ouvert');
 function ouvrir(html) { $('feuille').innerHTML = html; $('fond').classList.add('ouvert'); }
 function fermer() { $('fond').classList.remove('ouvert'); $('feuille').innerHTML = ''; }
 $('fond').addEventListener('click', e => { if (e.target === $('fond')) fermer(); });
-function feuilleSection(r, c, s) {
-  ouvrir(`<h2>${s ? 'Modifier la section' : 'Nouvelle section'}</h2>
-    ${c.question ? `<label class="ch"><b style="color:var(--nuit)">${esc(c.question)} *</b><input id="fRep" value="${esc(s ? s.reponse : '')}" autocomplete="off"></label>` : ''}
-    <label class="ch">Titre de la section (facultatif)<input id="fTitre" value="${esc(s ? s.titre : '')}" autocomplete="off" placeholder="Ex. : Réglage n°2"></label>
-    <div class="duo">${s ? '<button class="b rouge" id="fSuppr">🗑 Supprimer</button>' : '<button class="b" id="fAnnuler">Annuler</button>'}<button class="b plein" id="fOk">${s ? 'Enregistrer' : 'Créer'}</button></div>`);
-  const premier = $('fRep') || $('fTitre'); setTimeout(() => premier.focus(), 80);
-  if ($('fAnnuler')) $('fAnnuler').onclick = fermer;
-  if ($('fSuppr')) $('fSuppr').onclick = async () => {
-    if (!confirm('Supprimer cette section et tout son contenu ?')) return;
-    s.deleted = true; modifie(s); await ecrire('sections', s);
-    for (const x of (await lireTout('elements')).filter(e => e.sectionId === s.id && !e.deleted)) { x.deleted = true; modifie(x); await ecrire('elements', x); }
-    fermer(); history.back();
-  };
-  $('fOk').onclick = async () => {
-    const rep = $('fRep') ? $('fRep').value.trim() : '';
-    if (c.question && !rep) { $('fRep').focus(); $('fRep').style.borderColor = 'var(--rouge)'; return; }
-    if (s) { s.titre = $('fTitre').value.trim(); s.reponse = rep; modifie(s); await ecrire('sections', s); fermer(); afficher(); return; }
-    const ns = { id: uid(), rapportId: r.id, categorie: c.id, titre: $('fTitre').value.trim(), reponse: rep, creeLe: new Date().toISOString(), auteur: auteur() };
-    modifie(ns); await ecrire('sections', ns);
-    fermer(); aller({ e: 'section', id: r.id, cat: c.id, sec: ns.id });
-  };
-}
 function feuilleElement(x) {
-  ouvrir(`<h2>${x.type === 'photo' ? 'Légende de la photo' : 'Commentaire'}</h2>
-    <label class="ch"><textarea id="fTexte" placeholder="${x.type === 'photo' ? 'Légende (facultatif)' : 'Ce que tu observes…'}">${esc(x.texte)}</textarea></label>
+  ouvrir(`<h2>${x.type === 'photo' ? 'Commentaire de la photo' : 'Commentaire'}</h2>
+    <label class="ch"><textarea id="fTexte" placeholder="${x.type === 'photo' ? 'Commentaire (facultatif)' : 'Ce que tu observes…'}">${esc(x.texte)}</textarea></label>
     <div class="duo"><button class="b rouge" id="fSuppr">🗑 Supprimer</button><button class="b plein" id="fOk">Enregistrer</button></div>`);
   setTimeout(() => $('fTexte').focus(), 80);
   $('fSuppr').onclick = async () => { if (!confirm(x.type === 'photo' ? 'Supprimer cette photo ?' : 'Supprimer ce commentaire ?')) return; x.deleted = true; modifie(x); await ecrire('elements', x); fermer(); afficher(); };
@@ -374,8 +368,7 @@ $('ajTexte').onclick = () => {
   $('fAnnuler').onclick = fermer;
   $('fOk').onclick = async () => {
     const t = $('fTexte').value.trim(); if (!t) return $('fTexte').focus();
-    const x = { id: uid(), rapportId: vue.id, sectionId: vue.sec, type: 'texte', texte: t, creeLe: new Date().toISOString(), auteur: auteur() };
-    modifie(x); await ecrire('elements', x); fermer(); toast('✓ Commentaire ajouté'); afficher();
+    await ajouterElement(vue.id, vue.cat, { type: 'texte', texte: t }); fermer(); toast('✓ Commentaire ajouté'); afficher();
   };
 };
 
@@ -393,15 +386,100 @@ function reduire(fichier, max, qualite) {
     img.src = url;
   });
 }
-$('photo').onchange = async ev => {
-  const f = ev.target.files[0]; ev.target.value = ''; if (!f || vue.e !== 'section') return;
-  try {
+/* boutons 📷 / 🖼️ : dans une catégorie, ou « photo rapide » depuis l'accueil */
+let photosPour = null; // 'categorie' | 'rapide'
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-prendre]'); if (!b) return;
+  photosPour = vue.e === 'accueil' ? 'rapide' : 'categorie';
+  $(b.dataset.prendre).click();
+});
+async function preparerPhotos(fichiers) {
+  const l = [];
+  for (const f of fichiers) {
     const photo = await reduire(f, 1600, 0.82), vignette = await reduire(photo, 500, 0.7);
-    const x = { id: uid(), rapportId: vue.id, sectionId: vue.sec, type: 'photo', texte: '', photo, vignette, aPhoto: true, photoEnvoyee: false, creeLe: new Date().toISOString(), auteur: auteur() };
-    modifie(x); await ecrire('elements', x);
-    toast('✓ Photo ajoutée'); afficher();
-  } catch (e) { alert('Photo non ajoutée : ' + e.message); }
-};
+    const d = f.lastModified && f.lastModified < Date.now() && photosPour !== 'camera' ? new Date(f.lastModified) : new Date();
+    l.push({ photo, vignette, creeLe: d.toISOString() });
+  }
+  return l;
+}
+async function enregistrerPhotos(rapportId, catId, photos, texte) {
+  for (const p of photos) await ajouterElement(rapportId, catId, { type: 'photo', texte: texte || '', photo: p.photo, vignette: p.vignette, aPhoto: true, photoEnvoyee: false, creeLe: p.creeLe });
+}
+async function photosChoisies(ev) {
+  const fichiers = [...ev.target.files]; ev.target.value = ''; if (!fichiers.length) return;
+  let photos;
+  try { toast('⏳ Préparation…'); photos = await preparerPhotos(fichiers); } catch (e) { return alert('Photo non ajoutée : ' + e.message); }
+  if (photosPour === 'rapide') return photoRapide(photos);
+  if (vue.e !== 'categorie' && vue.e !== 'section') return;
+  const rid = vue.id, cat = vue.cat;
+  // la photo est enregistrée tout de suite ; le commentaire est facultatif
+  const ids = new Set((await lireTout('elements')).map(x => x.id));
+  await enregistrerPhotos(rid, cat, photos, '');
+  const nouveaux = (await lireTout('elements')).filter(x => !ids.has(x.id));
+  afficher();
+  feuilleCommentaire(photos, async t => { for (const x of nouveaux) { x.texte = t; modifie(x); await ecrire('elements', x); } afficher(); }, photos.length > 1 ? photos.length + ' photos ajoutées' : '✓ Photo ajoutée');
+}
+$('photo').onchange = photosChoisies;
+$('galerie').onchange = photosChoisies;
+function feuilleCommentaire(photos, valider, titreF) {
+  ouvrir(`<h2>${esc(titreF)}</h2><img class="apercu" id="fApercu" alt="">
+    <label class="ch"><textarea id="fTexte" placeholder="Commentaire (facultatif)"></textarea></label>
+    <div class="duo"><button class="b" id="fPasser">Sans commentaire</button><button class="b plein" id="fOk">OK</button></div>`);
+  $('fApercu').src = URL.createObjectURL(photos[0].vignette);
+  $('fPasser').onclick = () => { fermer(); toast('✓ Photo ajoutée'); };
+  $('fOk').onclick = async () => { const t = $('fTexte').value.trim(); fermer(); if (t) await valider(t); toast(t ? '✓ Photo et commentaire ajoutés' : '✓ Photo ajoutée'); };
+}
+
+/* ⚡ photo rapide : photo → rapport → catégorie → commentaire facultatif */
+async function photoRapide(photos) {
+  const recents = (await mesRapports()).filter(r => !r.cache), tous = await tousLesRapports();
+  const ordre = new Map(recents.map((r, i) => [r.id, i]));
+  tous.sort((a, b) => (ordre.has(a.id) ? ordre.get(a.id) : 999) - (ordre.has(b.id) ? ordre.get(b.id) : 999) || a.titre.localeCompare(b.titre));
+  const choix = {};
+  const tete = () => `<img class="apercu" id="fApercu" alt="">${photos.length > 1 ? `<p style="margin:-6px 2px 12px;color:var(--doux);font-size:14px">${photos.length} photos</p>` : ''}`;
+  const montrer = () => { $('fApercu').src = URL.createObjectURL(photos[0].vignette); };
+  const etapeRapport = () => {
+    ouvrir(tete() + `<div class="etape">1 · Dans quel rapport ?</div>
+      ${tous.length > 6 ? '<label class="ch"><input id="fCherche" placeholder="🔍 Rechercher" autocomplete="off"></label>' : ''}
+      <div class="carte" id="fListe"></div><button class="b large" id="fAnnuler">Annuler</button>`);
+    montrer();
+    const dessiner = () => {
+      const q = $('fCherche') ? normaliser($('fCherche').value) : '';
+      const l = tous.filter(r => !q || normaliser([r.titre, r.matiere, r.codeSylob].join(' ')).includes(q));
+      $('fListe').innerHTML = l.length ? l.map(r => `<button class="ligne" data-r="${esc(r.id)}"><span class="t"><b>${esc(r.titre)}</b><span>${esc([fmtJour(r.dateEssai), r.matiere].filter(Boolean).join(' · ') || '—')}</span></span><span class="chev">›</span></button>`).join('')
+        : '<div class="vide">Aucun rapport. Crée-le d\'abord depuis l\'accueil.</div>';
+      $('fListe').querySelectorAll('[data-r]').forEach(b => b.onclick = () => { choix.r = tous.find(r => r.id === b.dataset.r); etapeCategorie(); });
+    };
+    if ($('fCherche')) $('fCherche').oninput = dessiner;
+    dessiner();
+    $('fAnnuler').onclick = () => { if (confirm('Abandonner cette photo ?')) fermer(); };
+  };
+  const etapeCategorie = () => {
+    ouvrir(tete() + `<div class="etape">2 · Quelle catégorie ?</div><p style="margin:-4px 2px 10px;font-weight:800;color:var(--nuit)">${esc(choix.r.titre)}</p>
+      <div class="carte">${categories().map(c => `<button class="ligne" data-c="${esc(c.id)}"><span class="t"><b>${esc(c.nom)}</b></span><span class="chev">›</span></button>`).join('')}</div>
+      <button class="b large" id="fRetour">← Autre rapport</button>`);
+    montrer();
+    $('fRetour').onclick = etapeRapport;
+    $('feuille').querySelectorAll('[data-c]').forEach(b => b.onclick = () => { choix.c = categorie(b.dataset.c); etapeTexte(); });
+  };
+  const etapeTexte = () => {
+    ouvrir(tete() + `<div class="etape">3 · Commentaire (facultatif)</div><p style="margin:-4px 2px 10px;color:var(--nuit)"><b>${esc(choix.r.titre)}</b> · ${esc(choix.c.nom)}</p>
+      <label class="ch"><textarea id="fTexte" placeholder="Commentaire (facultatif)"></textarea></label>
+      <div class="duo"><button class="b" id="fRetour">←</button><button class="b plein" id="fOk" style="flex:3">✓ Ajouter</button></div>`);
+    montrer();
+    $('fRetour').onclick = etapeCategorie;
+    $('fOk').onclick = async () => {
+      const t = $('fTexte').value.trim();
+      $('fOk').disabled = true;
+      try {
+        const r = await rapportLocal(choix.r.id); if (!r) throw new Error('rapport introuvable');
+        await enregistrerPhotos(r.id, choix.c.id, photos, t);
+        fermer(); toast('✓ Ajouté à « ' + r.titre + ' »'); afficher();
+      } catch (e) { $('fOk').disabled = false; alert('Photo non ajoutée : ' + e.message); }
+    };
+  };
+  etapeRapport();
+}
 
 /* ---------------------------------------------------------------- réglages du téléphone */
 function feuilleReglages() {
