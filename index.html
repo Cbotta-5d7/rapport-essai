@@ -179,7 +179,7 @@ setTimeout(function () {
 </script>
 <script>
 'use strict';
-const VERSION = '1.12.2';
+const VERSION = '1.12.3';
 const PROPRIETAIRE = 'Cbotta-5d7', DEPOT = 'rapport-essai-donnees', API = 'https://api.github.com';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -671,7 +671,9 @@ async function mettreEnPages(p) {
     await Promise.all([...d.images].map(im => im.complete ? 0 : new Promise(ok => { im.onload = im.onerror = ok; setTimeout(ok, 10000); })));
     const mm = d.getElementById('mm').getBoundingClientRect().height / 100;
     const hEnt = d.getElementById('ent').getBoundingClientRect().height / mm;
-    const h = [...d.querySelectorAll('[data-i]')].map(e => e.getBoundingClientRect().height / mm);
+    // hauteur réelle de chaque bloc, marges comprises (écart entre le haut d'un bloc et le haut du suivant)
+    const els = [...d.querySelectorAll('[data-i]')], tops = els.map(e => e.getBoundingClientRect().top);
+    const h = els.map((e, i) => i + 1 < els.length ? (tops[i + 1] - tops[i]) / mm : e.getBoundingClientRect().height / mm + 4);
     const dispo = 297 - 11 - 15 - hEnt - 1; // haut 11 mm, pied 15 mm
     const pages = [[]]; let reste = dispo;
     for (let i = 0; i < blocs.length; i++) {
