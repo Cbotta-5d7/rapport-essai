@@ -138,6 +138,13 @@
   .el { position:relative; }
   .ph-mod { position:absolute; right:10px; top:10px; border:0; border-radius:20px; background:rgba(21,11,78,.85); color:#fff; font:800 13px Lato, 'Segoe UI', Arial; padding:8px 12px; display:flex; align-items:center; gap:6px; box-shadow:0 2px 10px rgba(0,0,0,.3); }
   .ph-mod svg { width:16px; height:16px; }
+  .ph-sup { position:absolute; left:10px; top:10px; width:38px; height:38px; border:0; border-radius:50%; background:rgba(255,255,255,.92); color:var(--rouge); display:flex; align-items:center; justify-content:center; box-shadow:0 2px 10px rgba(0,0,0,.25); }
+  .ph-sup svg { width:19px; height:19px; }
+  .el:not(:has(img)) .ph-sup { top:8px; left:auto; right:8px; width:32px; height:32px; box-shadow:none; background:#fff0f1; }
+  .el:not(:has(img)) .tx { padding-right:46px; }
+  .el.a-suppr img, .el.a-suppr .tx { filter:grayscale(1); opacity:.4; }
+  .el.a-suppr .etat { color:var(--rouge); font-weight:800; }
+  .el.a-suppr .ph-mod, .el.a-suppr .ph-sup { display:none; }
   .ph-retouche { position:absolute; right:10px; bottom:24px; border:0; border-radius:22px; background:rgba(21,11,78,.88); color:#fff; font:800 14px Lato, 'Segoe UI', Arial; padding:10px 14px; display:flex; align-items:center; gap:7px; box-shadow:0 3px 12px rgba(0,0,0,.3); }
   .ph-retouche svg { width:18px; height:18px; }  #installer.inst-btn img { width:46px; height:46px; flex:none; }
   #installer.inst-btn span { flex:1; font-size:13.5px; color:var(--doux); line-height:1.35; } #installer.inst-btn b { color:var(--nuit); font-size:15px; }
@@ -219,7 +226,7 @@ setTimeout(function () {
 </script>
 <script>
 'use strict';
-const VERSION = '1.14.0';
+const VERSION = '1.15.0';
 const PROPRIETAIRE = 'Cbotta-5d7', DEPOT = 'rapport-essai-donnees', API = 'https://api.github.com';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -595,7 +602,7 @@ async function ecranCategorie() {
   const vr = await vueReelle(r.id);
   if (vr) return ecranCategorieReel(vr, c, ids);
   const els = (await elementsVus(r.id)).filter(v => vue.cat === '__autre' ? !ids.has(v.cat) : v.cat === c.id).map(v => v.x).sort((a, b) => a.creeLe.localeCompare(b.creeLe));
-  $('ecran').innerHTML = (els.length ? els.map(x => `<div class="el" data-el="${esc(x.id)}">${x.type === 'photo' ? `<img data-img="${esc(x.id)}" alt=""><button class="ph-mod" data-mod="1" type="button"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 2v14a2 2 0 0 0 2 2h14'/><path d='M18 22V8a2 2 0 0 0-2-2H2'/></svg>Modifier</button>` : ''}
+  $('ecran').innerHTML = (els.length ? els.map(x => `<div class="el" data-el="${esc(x.id)}">${x.type === 'photo' ? `<img data-img="${esc(x.id)}" alt=""><button class="ph-mod" data-mod="1" type="button"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 2v14a2 2 0 0 0 2 2h14'/><path d='M18 22V8a2 2 0 0 0-2-2H2'/></svg>Modifier</button><button class="ph-sup" data-sup="1" type="button" title="Supprimer"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 6h18'/><path d='M8 6V4h8v2'/><path d='M19 6l-1 14H6L5 6'/><path d='M10 11v6M14 11v6'/></svg></button>` : `<button class="ph-sup" data-sup="1" type="button" title="Supprimer"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 6h18'/><path d='M8 6V4h8v2'/><path d='M19 6l-1 14H6L5 6'/><path d='M10 11v6M14 11v6'/></svg></button>`}
       <div class="m">🕒 ${esc(fmtDH(x.creeLe))}<span class="etat">${x.aEnvoyer ? '⏳' : '✅'}</span></div>
       <div class="tx${x.texte ? '' : ' vide2'}">${x.texte ? esc(x.texte) : (x.type === 'photo' ? 'Touche pour ajouter un commentaire' : '')}</div></div>`).join('')
       : '<div class="vide">Ajoute une photo ou un commentaire avec les boutons ci-dessous.</div>') + '<div style="height:70px"></div>';
@@ -603,6 +610,7 @@ async function ecranCategorie() {
   $('ecran').querySelectorAll('[data-el]').forEach(d => d.onclick = ev => {
     const x = els.find(e => e.id === d.dataset.el);
     if (ev.target.closest('[data-mod]')) return modifierPhotoExistante(x, x, d.querySelector('img'));
+    if (ev.target.closest('[data-sup]')) return supprimerDepuisTel(x, x);
     if (ev.target.tagName === 'IMG' && (x.photo || x.vignette)) { $('plein').querySelector('img').src = ev.target.src; $('plein').classList.add('ouvert'); return; }
     feuilleElement(x);
   });
@@ -653,7 +661,7 @@ function cssPagesA4(couleur, styles) {
   h3 { font-size:11.5pt; color:${coul}; margin:1.5mm 0 1.5mm; border-bottom:.6pt solid #cfcde0; padding-bottom:1mm; display:flex; justify-content:space-between; align-items:baseline; gap:4mm; }
   h3 span { font-size:8pt; color:#77758e; font-weight:400; white-space:nowrap; }
   p.q { margin:0 0 2.5mm; }
-  .g { display:grid; gap:3.5mm; margin:0 0 3.5mm; align-items:start; }
+  .g { display:flex; flex-wrap:nowrap; gap:3.5mm; margin:0 0 3.5mm; align-items:flex-start; justify-content:center; } .gc { flex:none; min-width:0; }
   figure { margin:0; text-align:center; }
   figure img { max-width:100%; display:block; margin:0 auto; border:.4pt solid #d6d3e4; }
   figcaption { font-size:8pt; margin-top:1mm; } figcaption b { display:block; font-size:9pt; color:#24213d; } figcaption span { color:#77758e; }
@@ -712,6 +720,7 @@ function decouperHtmlA4(h) {
   fin();
   return out.length ? out : [''];
 }
+const LARG_A4 = 188, ECART_A4 = 3.5; // largeur utile d'une page A4 et écart entre photos (mm)
 // blocs dans l'ordre ; « lie » = doit rester avec le bloc suivant (titre de catégorie, titre de section)
 function blocsA4(p) {
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -728,8 +737,11 @@ function blocsA4(p) {
     // toutes les photos de la catégorie se suivent (plus de coupure par section)
     let photos = [];
     const vider = () => {
-      for (let i = 0; i < photos.length; i += n) b.push({ html: `<div class="g" style="grid-template-columns:repeat(${n},1fr)">${photos.slice(i, i + n).join('')}</div>` });
-      photos = [];
+      // lignes de photos : chaque photo a sa largeur (part de la largeur de la page), on remplit ligne par ligne
+      let ligne = [], somme = 0;
+      const pousser = () => { if (ligne.length) b.push({ html: `<div class="g">${ligne.join('')}</div>` }); ligne = []; somme = 0; };
+      for (const ph of photos) { if (ligne.length && somme + ph.f > 1.001) pousser(); ligne.push(ph.html); somme += ph.f; }
+      pousser(); photos = [];
     };
     for (const s of c.secs) {
       // PAS de titres de section : un éventuel titre ou réponse s'écrit comme un commentaire (date · qui)
@@ -738,7 +750,10 @@ function blocsA4(p) {
       else if (txt) { vider(); b.push({ html: `<div class="t" ${s.attrs || ''}>${s.meta ? `<div class="mt">${esc(s.meta)}</div>` : ''}<p>${txt}</p></div>` }); }
       for (const x of s.els || []) {
         if (x.type === 'photo') {
-          photos.push(x.html ? x.html(hImg) : `<figure ${x.attrs || ''}><img src="${esc(x.src || '')}" style="max-height:${hImg}mm"><figcaption>${x.texte ? `<b>${esc(x.texte)}</b>` : ''}${x.meta ? `<span>${esc(x.meta)}</span>` : ''}</figcaption></figure>`);
+          // largeur : x.largeur (0,2 à 1 de la page) sinon la règle « photos par ligne » ; la hauteur suit la largeur
+          const f = Math.min(1, Math.max(0.2, +x.largeur || 1 / n)), lw = f * (LARG_A4 + ECART_A4) - ECART_A4, h = Math.min(230, Math.round(hImg * lw / ((LARG_A4 + ECART_A4) / n - ECART_A4)));
+          const fig = x.html ? x.html(h) : `<figure ${x.attrs || ''}><img src="${esc(x.src || '')}" style="max-height:${h}mm"><figcaption>${x.texte ? `<b>${esc(x.texte)}</b>` : ''}${x.meta ? `<span>${esc(x.meta)}</span>` : ''}</figcaption></figure>`;
+          photos.push({ f, html: `<div class="gc" style="width:${lw.toFixed(1)}mm">${fig}</div>` });
         } else if (x.html) { vider(); b.push({ html: x.html(hImg) });
         } else {
           vider();
@@ -812,7 +827,7 @@ async function pagesA4(r, vr, ecranAttendu) {
     champs: [['dateEssai', "Date de l'essai", fmtJour(r.dateEssai)], ['redacteur', 'Rédacteur', r.redacteur], ['matiere', 'Matière', r.matiere], ['codeSylob', 'Code Sylob', r.codeSylob]].filter(c => en[c[0]] !== false).map(c => [c[1], c[2]]),
     cats: cats.map(c => { const ss = vr.secs.filter(s => !s.masque && (c.id === '__autre' ? !ids.has(s.categorie) : s.categorie === c.id)); return { nom: c.nom, question: c.question, reponse: ss.map(s => s.reponse).filter(Boolean).join('\n'), secs: ss.map(s => ({
       titre: s.titre, meta: meta(s),
-      els: items.filter(i => i.sec === s).sort((a, b) => cmpOrdre(a.e, b.e)).map(i => ({ type: i.e.type, texte: i.e.texte, riche: i.e.html && i.e.htmlPour === i.e.texte ? i.e.html : null, meta: meta(i.e), src: srcs.get(i.e.id) || '' }))
+      els: items.filter(i => i.sec === s).sort((a, b) => cmpOrdre(a.e, b.e)).map(i => ({ type: i.e.type, texte: i.e.texte, riche: i.e.html && i.e.htmlPour === i.e.texte ? i.e.html : null, largeur: i.e.largeur, meta: meta(i.e), src: srcs.get(i.e.id) || '' }))
     })).filter(s => s.els.length || s.titre) }; })
   };
   if (!zone.firstChild) zone.innerHTML = '<div class="vide">Mise en pages A4…</div>';
@@ -839,8 +854,8 @@ async function pagesA4(r, vr, ecranAttendu) {
   const items = vr.items.filter(i => dansCat(i.cat));
   const carte = i => {
     const e = i.e;
-    return `<div class="el${e.masque ? ' masque' : ''}" data-el="${esc(e.id)}">${e.type === 'photo' ? `<img data-img="${esc(e.id)}" alt=""><button class="ph-mod" data-mod="1" type="button"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 2v14a2 2 0 0 0 2 2h14'/><path d='M18 22V8a2 2 0 0 0-2-2H2'/></svg>Modifier</button>` : ''}
-      <div class="m">🕒 ${esc(fmtDH(e.creeLe))}${e.auteur ? ' · ' + esc(e.auteur) : ''}<span class="etat">${i.attente || (i.local && i.local.aEnvoyer) ? '⏳ envoi…' : e.masque ? '🚫 pas dans le PDF' : ''}</span></div>
+    return `<div class="el${e.masque ? ' masque' : ''}${e.supprDemandee || SUPPR_TEL.has(e.id) ? ' a-suppr' : ''}" data-el="${esc(e.id)}">${e.type === 'photo' ? `<img data-img="${esc(e.id)}" alt=""><button class="ph-mod" data-mod="1" type="button"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 2v14a2 2 0 0 0 2 2h14'/><path d='M18 22V8a2 2 0 0 0-2-2H2'/></svg>Modifier</button><button class="ph-sup" data-sup="1" type="button" title="Supprimer"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 6h18'/><path d='M8 6V4h8v2'/><path d='M19 6l-1 14H6L5 6'/><path d='M10 11v6M14 11v6'/></svg></button>` : `<button class="ph-sup" data-sup="1" type="button" title="Supprimer"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 6h18'/><path d='M8 6V4h8v2'/><path d='M19 6l-1 14H6L5 6'/><path d='M10 11v6M14 11v6'/></svg></button>`}
+      <div class="m">🕒 ${esc(fmtDH(e.creeLe))}${e.auteur ? ' · ' + esc(e.auteur) : ''}<span class="etat">${e.supprDemandee || SUPPR_TEL.has(e.id) ? '🗑 suppression à valider sur le PC' : i.attente || (i.local && i.local.aEnvoyer) ? '⏳ envoi…' : e.masque ? '🚫 pas dans le PDF' : ''}</span></div>
       <div class="tx${e.texte ? '' : ' vide2'}">${e.texte ? esc(e.texte) : (e.type === 'photo' && i.local ? 'Touche pour ajouter un commentaire' : '')}</div></div>`;
   };
   let h = '';
@@ -862,6 +877,7 @@ async function pagesA4(r, vr, ecranAttendu) {
   $('ecran').querySelectorAll('[data-el]').forEach(d => d.onclick = ev => {
     const i = items.find(x => x.e.id === d.dataset.el); if (!i) return;
     if (ev.target.closest('[data-mod]')) return modifierPhotoExistante(i.e, i.local, d.querySelector('img'));
+    if (ev.target.closest('[data-sup]')) return supprimerDepuisTel(i.e, i.local);
     if (ev.target.tagName === 'IMG' && ev.target.src) { $('plein').querySelector('img').src = ev.target.src; $('plein').classList.add('ouvert'); return; }
     if (i.local) feuilleElement(i.local); // ses propres ajouts : commentaire modifiable
   });
@@ -1080,7 +1096,17 @@ function rtAppliquerRatio(ancre) {
   window.addEventListener('resize', () => { if ($('retouche').classList.contains('ouvert')) rtDessiner(); });
 })();// photo déjà dans le rapport : le téléphone n'a qu'une vignette, donc il envoie les gestes (tourner, retourner,
 // rogner, taille) et le PC les applique sur la photo d'origine, en pleine qualité
-const APERCU_RT = new Map();
+const APERCU_RT = new Map(), SUPPR_TEL = new Set();
+// suppression : ce qui n'est pas encore parti au PC est supprimé tout de suite ; sinon le PC doit valider
+async function supprimerDepuisTel(e, local) {
+  const quoi = e.type === 'photo' ? 'cette photo' : 'ce commentaire';
+  if (local && local.aEnvoyer && !local.envoyeA) { if (!confirm('Supprimer ' + quoi + ' ?')) return; local.deleted = true; modifie(local); await ecrire('elements', local); afficher(); return toast('🗑 Supprimé'); }
+  if (e.supprDemandee || SUPPR_TEL.has(e.id)) return toast('Suppression déjà demandée : à valider sur le PC');
+  if (!confirm('Supprimer ' + quoi + ' ?\nLa suppression sera à valider sur le PC.')) return;
+  const dem = { id: uid(), rapportId: vue.id, sectionId: e.sectionId, type: e.type, texte: '', suppressionDe: e.id, deleted: true, creeLe: new Date().toISOString(), auteur: auteur() };
+  modifie(dem); await ecrire('elements', dem); SUPPR_TEL.add(e.id); afficher();
+  toast('🗑 Suppression envoyée au PC');
+}
 async function modifierPhotoExistante(e, local, im) {
   try {
     let src = local && local.photo && !local.photoEnvoyee ? local.photo : null;
