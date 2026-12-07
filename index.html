@@ -107,7 +107,7 @@
 
 <script>
 'use strict';
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const PROPRIETAIRE = 'Cbotta-5d7', DEPOT = 'rapport-essai-donnees', API = 'https://api.github.com';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -153,15 +153,40 @@ function modifie(x) { x.revTel = (x.revTel || 0) + 1; x.modifiedAt = Date.now();
 function categories() { try { const c = JSON.parse(localStorage.getItem('re_cats')); if (c && c.length) return c; } catch (_) {} return CATS_DEFAUT; }
 function rapportsDistants() { try { return JSON.parse(localStorage.getItem('re_rapports')) || []; } catch (_) { return []; } }
 function entetes() { return { 'Authorization': 'Bearer ' + cle(), 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }; }
+// renvoie true si quelque chose a changé sur le PC (une réponse « inchangé » ne coûte rien à GitHub)
+const etags = {};
 async function lireConfig() {
-  if (!cle() || !navigator.onLine) return;
+  if (!cle() || !navigator.onLine) return false;
+  let change = false;
   for (const [f, k, champ] of [['config/modele.json', 're_cats', 'categories'], ['config/rapports.json', 're_rapports', 'rapports']]) {
     try {
-      const r = await fetch(`${API}/repos/${PROPRIETAIRE}/${DEPOT}/contents/${f}`, { headers: Object.assign(entetes(), { Accept: 'application/vnd.github.raw+json' }), cache: 'no-store' });
-      if (r.ok) { const j = await r.json(); if (Array.isArray(j[champ])) localStorage.setItem(k, JSON.stringify(j[champ])); }
+      const h = Object.assign(entetes(), { Accept: 'application/vnd.github.raw+json' });
+      if (etags[f] && localStorage.getItem(k) !== null) h['If-None-Match'] = etags[f];
+      const r = await fetch(`${API}/repos/${PROPRIETAIRE}/${DEPOT}/contents/${f}`, { headers: h, cache: 'no-store' });
+      if (r.status === 304) continue;
+      if (r.ok) {
+        if (r.headers.get('ETag')) etags[f] = r.headers.get('ETag');
+        const j = await r.json();
+        if (Array.isArray(j[champ])) { const t = JSON.stringify(j[champ]); if (localStorage.getItem(k) !== t) { localStorage.setItem(k, t); change = true; } }
+      }
     } catch (_) {}
   }
+  return change;
 }
+// les changements faits sur le PC arrivent tout seuls (toutes les 5 s tant que l'appli est à l'écran)
+let rafraichissement = false;
+async function suivrePC() {
+  if (document.hidden || !db || rafraichissement || suivrePC.enCours) return;
+  suivrePC.enCours = true;
+  let change; try { change = await lireConfig(); } finally { suivrePC.enCours = false; }
+  if (!change) return;
+  const a = document.activeElement;
+  if ($('fond').classList.contains('ouvert') || (a && /INPUT|TEXTAREA/.test(a.tagName))) { suivrePC.attente = true; return; }
+  rafraichissement = true; suivrePC.attente = false;
+  try { await afficher(); } finally { rafraichissement = false; }
+}
+setInterval(() => { if (suivrePC.attente && !$('fond').classList.contains('ouvert')) { suivrePC.attente = false; rafraichissement = true; afficher().finally(() => rafraichissement = false); } else suivrePC(); }, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) suivrePC(); });
 
 /* ---------------------------------------------------------------- navigation (le bouton retour du téléphone fonctionne) */
 let vue = { e: 'accueil' };
@@ -324,16 +349,36 @@ async function ajouterElement(rapportId, catId, champs) {
   modifie(x); await ecrire('elements', x);
   return x;
 }
+// rapport tel que le PC le montre (titre, matière… modifiés sur le PC)
+async function rapportAJour(id) {
+  const r = await lire('rapports', id); if (!r) return null;
+  const d = rapportsDistants().find(x => x.id === id);
+  if (d) for (const k of ['titre', 'dateEssai', 'matiere', 'codeSylob']) if (d[k] != null && d[k] !== '') r[k] = d[k];
+  return r;
+}
+// ce que ce téléphone a ajouté, tel que le PC l'a rangé : commentaire corrigé, photo supprimée ou déplacée
+async function elementsVus(rapportId) {
+  const secs = new Map((await lireTout('sections')).filter(s => s.rapportId === rapportId).map(s => [s.id, s]));
+  const d = rapportsDistants().find(x => x.id === rapportId), tel = (d && d.tel) || {};
+  const l = [];
+  for (const x of (await lireTout('elements')).filter(x => x.rapportId === rapportId && !x.deleted)) {
+    const s = secs.get(x.sectionId); if (!s || s.deleted) continue;
+    let cat = s.categorie;
+    const pc = tel[x.id];
+    if (pc && !x.aEnvoyer) { if (pc[1]) continue; x.texte = pc[0]; if (pc[2]) cat = pc[2]; }
+    l.push({ x, cat });
+  }
+  return l;
+}
 async function ecranRapport() {
-  const r = await lire('rapports', vue.id); if (!r) return aller({ e: 'accueil' }, true);
+  const r = await rapportAJour(vue.id); if (!r) return aller({ e: 'accueil' }, true);
   titre(r.titre, [fmtJour(r.dateEssai), r.matiere, r.codeSylob].filter(Boolean).join(' · '));
-  const secs = (await lireTout('sections')).filter(s => s.rapportId === r.id && !s.deleted);
-  const els = (await lireTout('elements')).filter(x => x.rapportId === r.id && !x.deleted);
+  const vus = await elementsVus(r.id);
   const cats = categories(), ids = new Set(cats.map(c => c.id));
-  const nbDe = test => { const s = new Set(secs.filter(test).map(x => x.id)); return els.filter(x => s.has(x.sectionId)).length; };
-  const nAutres = nbDe(s => !ids.has(s.categorie));
+  const nbDe = test => vus.filter(v => test(v.cat)).length;
+  const nAutres = nbDe(c => !ids.has(c));
   $('ecran').innerHTML = `<div class="titreBloc">Choisis une catégorie</div><div class="carte">${cats.map(c => {
-    const n = nbDe(s => s.categorie === c.id);
+    const n = nbDe(x => x === c.id);
     return `<button class="ligne" data-cat="${esc(c.id)}"><span class="t"><b>${esc(c.nom)}</b></span><span class="nb${n ? '' : ' zero'}">${n}</span><span class="chev">›</span></button>`;
   }).join('')}${nAutres ? `<button class="ligne" data-cat="__autre"><span class="t"><b>Autres</b><span>Catégorie supprimée sur le PC</span></span><span class="nb">${nAutres}</span><span class="chev">›</span></button>` : ''}</div>
   <p style="font-size:13px;color:var(--doux);text-align:center">Tu vois ici ce que <b>ce téléphone</b> a ajouté. Le rapport complet est sur le PC.</p>`;
@@ -341,11 +386,10 @@ async function ecranRapport() {
 }
 function categorie(id) { return categories().find(c => c.id === id) || { id, nom: 'Autres', question: '' }; }
 async function ecranCategorie() {
-  const r = await lire('rapports', vue.id); if (!r) return aller({ e: 'accueil' }, true);
+  const r = await rapportAJour(vue.id); if (!r) return aller({ e: 'accueil' }, true);
   const c = categorie(vue.cat), ids = new Set(categories().map(x => x.id));
   titre(c.nom, r.titre);
-  const secIds = new Set((await lireTout('sections')).filter(s => s.rapportId === r.id && !s.deleted && (vue.cat === '__autre' ? !ids.has(s.categorie) : s.categorie === c.id)).map(s => s.id));
-  const els = (await lireTout('elements')).filter(x => secIds.has(x.sectionId) && !x.deleted).sort((a, b) => a.creeLe.localeCompare(b.creeLe));
+  const els = (await elementsVus(r.id)).filter(v => vue.cat === '__autre' ? !ids.has(v.cat) : v.cat === c.id).map(v => v.x).sort((a, b) => a.creeLe.localeCompare(b.creeLe));
   $('ecran').innerHTML = (els.length ? els.map(x => `<div class="el" data-el="${esc(x.id)}">${x.type === 'photo' ? `<img data-img="${esc(x.id)}" alt="">` : ''}
       <div class="m">🕒 ${esc(fmtDH(x.creeLe))}<span class="etat">${x.aEnvoyer ? '⏳' : '✅'}</span></div>
       <div class="tx${x.texte ? '' : ' vide2'}">${x.texte ? esc(x.texte) : (x.type === 'photo' ? 'Touche pour ajouter un commentaire' : '')}</div></div>`).join('')
@@ -357,7 +401,7 @@ async function ecranCategorie() {
     feuilleElement(x);
   });
   if (vue.cat !== '__autre') $('actionsSec').classList.remove('cache');
-  if (els.length) window.scrollTo(0, document.body.scrollHeight);
+  if (els.length && !rafraichissement) window.scrollTo(0, document.body.scrollHeight);
 }
 $('plein').onclick = () => $('plein').classList.remove('ouvert');
 
