@@ -51,6 +51,10 @@
   .el .m .etat { margin-left:auto; }
   .el .tx { padding:6px 12px 12px; white-space:pre-wrap; font-size:16px; }
   .el .tx.vide2 { color:#a7a4bd; font-style:italic; }
+  .el.masque, .secT.masque { opacity:.45; }
+  .secT { margin:16px 4px 8px; color:var(--nuit); font-size:16px; border-bottom:2px solid var(--trait); padding-bottom:4px; }
+  .secT span { display:block; font-size:13.5px; color:var(--doux); margin-top:2px; }
+  .secT span b { color:var(--texte); }
   .q { background:#fff; border-radius:14px; padding:12px 14px; margin-bottom:12px; box-shadow:0 1px 3px rgba(0,0,0,.07); }
   .q span { display:block; font-size:13px; color:var(--doux); }
   .q b { font-size:16.5px; color:var(--nuit); }
@@ -81,6 +85,11 @@
   #installer { background:#e9e6ff; border:1px solid #c9c2f5; color:var(--nuit); border-radius:12px; padding:12px; font-size:14.5px; margin-bottom:14px; }
   #installer .tt { display:block; margin-bottom:4px; font-weight:800; }
   .cache { display:none !important; }
+  #chargement { position:fixed; inset:0; z-index:40; display:none; flex-direction:column; align-items:center; justify-content:center; gap:18px;
+    background:rgba(21,11,78,.35); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); color:#fff; font-size:17px; text-shadow:0 1px 3px rgba(0,0,0,.4); }
+  #chargement.ouvert { display:flex; }
+  #chargement .rond { width:62px; height:62px; border-radius:50%; border:6px solid rgba(255,255,255,.35); border-top-color:var(--rouge); animation:tourne .8s linear infinite; }
+  @keyframes tourne { to { transform:rotate(360deg); } }
   #plein { position:fixed; inset:0; background:#000; z-index:25; display:none; align-items:center; justify-content:center; }
   #plein.ouvert { display:flex; }
   #plein img { max-width:100%; max-height:100%; }
@@ -103,11 +112,12 @@
 <div id="barre"><div class="in"><button id="transferer" disabled>⬆️ Transférer</button><div id="etatEnvoi"></div></div></div>
 <div id="fond"><div id="feuille"></div></div>
 <div id="toast"></div>
+<div id="chargement"><div class="rond"></div><b id="chargementTexte">Préparation de la photo…</b></div>
 <div id="plein"><img alt=""></div>
 
 <script>
 'use strict';
-const VERSION = '1.3.0';
+const VERSION = '1.6.0';
 const PROPRIETAIRE = 'Cbotta-5d7', DEPOT = 'rapport-essai-donnees', API = 'https://api.github.com';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -138,8 +148,8 @@ const auteur = () => localStorage.getItem('re_auteur') || '';
 let db;
 function ouvrirBase() {
   return new Promise((ok, ko) => {
-    const r = indexedDB.open('rapport-essai', 1);
-    r.onupgradeneeded = () => { for (const n of ['rapports', 'sections', 'elements']) r.result.createObjectStore(n, { keyPath: 'id' }); };
+    const r = indexedDB.open('rapport-essai', 2);
+    r.onupgradeneeded = () => { for (const n of ['rapports', 'sections', 'elements', 'vignettes']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: 'id' }); };
     r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error);
   });
 }
@@ -147,7 +157,13 @@ function lireTout(store) { return new Promise((ok, ko) => { const q = db.transac
 function lire(store, id) { return new Promise((ok, ko) => { const q = db.transaction(store).objectStore(store).get(id); q.onsuccess = () => ok(q.result); q.onerror = () => ko(q.error); }); }
 function ecrire(store, obj) { return new Promise((ok, ko) => { const t = db.transaction(store, 'readwrite'); t.objectStore(store).put(obj); t.oncomplete = () => ok(); t.onerror = () => ko(t.error); }); }
 // toute modification faite sur le téléphone : version +1 et « à envoyer »
-function modifie(x) { x.revTel = (x.revTel || 0) + 1; x.modifiedAt = Date.now(); x.aEnvoyer = true; }
+function modifie(x) { x.revTel = (x.revTel || 0) + 1; x.modifiedAt = Date.now(); x.aEnvoyer = true; envoiAuto(); }
+// envoi automatique en tâche de fond, 1,5 s après la dernière saisie (rien à toucher)
+let relance = false;
+function envoiAuto(delai) {
+  clearTimeout(envoiAuto.t);
+  envoiAuto.t = setTimeout(() => { if (enCours) relance = true; else transferer(); }, delai || 1500);
+}
 
 /* ---------------------------------------------------------------- configuration publiée par le PC (catégories + rapports) */
 function categories() { try { const c = JSON.parse(localStorage.getItem('re_cats')); if (c && c.length) return c; } catch (_) {} return CATS_DEFAUT; }
@@ -178,7 +194,10 @@ let rafraichissement = false;
 async function suivrePC() {
   if (document.hidden || !db || rafraichissement || suivrePC.enCours) return;
   suivrePC.enCours = true;
-  let change; try { change = await lireConfig(); } finally { suivrePC.enCours = false; }
+  let change; try {
+    change = await lireConfig();
+    if (['rapport', 'categorie', 'section'].includes(vue.e) && await lireComplet(vue.id)) change = true;
+  } finally { suivrePC.enCours = false; }
   if (!change) return;
   const a = document.activeElement;
   if ($('fond').classList.contains('ouvert') || (a && /INPUT|TEXTAREA/.test(a.tagName))) { suivrePC.attente = true; return; }
@@ -370,10 +389,70 @@ async function elementsVus(rapportId) {
   }
   return l;
 }
+/* ---------------------------------------------------------------- le VRAI rapport, tel qu'il est sur le PC */
+function complet(id) { try { return JSON.parse(localStorage.getItem('re_complet_' + id)); } catch (_) { return null; } }
+async function lireComplet(id) {
+  if (!cle() || !navigator.onLine || !id) return false;
+  const f = 'config/rapports/' + id + '.json', k = 're_complet_' + id;
+  try {
+    const h = Object.assign(entetes(), { Accept: 'application/vnd.github.raw+json' });
+    if (etags[f] && localStorage.getItem(k) !== null) h['If-None-Match'] = etags[f];
+    const r = await fetch(`${API}/repos/${PROPRIETAIRE}/${DEPOT}/contents/${f}`, { headers: h, cache: 'no-store' });
+    if (r.status === 304 || !r.ok) return false;
+    if (r.headers.get('ETag')) etags[f] = r.headers.get('ETag');
+    const t = JSON.stringify(await r.json());
+    if (localStorage.getItem(k) === t) return false;
+    localStorage.setItem(k, t); return true;
+  } catch (_) { return false; }
+}
+const PAS = 1e12;
+const cmpOrdre = (a, b) => ((a.ordre != null ? a.ordre : PAS) - (b.ordre != null ? b.ordre : PAS)) || String(a.creeLe || '').localeCompare(String(b.creeLe || ''));
+// ce qu'il y a dans le rapport du PC + ce que ce téléphone est en train d'envoyer
+async function vueReelle(rapportId) {
+  const cp = complet(rapportId); if (!cp) return null;
+  const locaux = (await lireTout('elements')).filter(x => x.rapportId === rapportId);
+  const parId = new Map(locaux.map(x => [x.id, x]));
+  const secsLoc = new Map((await lireTout('sections')).filter(s => s.rapportId === rapportId).map(s => [s.id, s]));
+  const secs = (cp.sections || []).slice().sort(cmpOrdre), parSec = new Map(secs.map(s => [s.id, s]));
+  const items = [], connus = new Set();
+  for (const e of (cp.elements || [])) {
+    connus.add(e.id);
+    const sec = parSec.get(e.sectionId); if (!sec) continue;
+    const loc = parId.get(e.id);
+    if (loc && loc.deleted) continue; // supprimé sur ce téléphone, en cours d'envoi
+    items.push({ e: loc && loc.aEnvoyer ? Object.assign({}, e, { texte: loc.texte }) : e, local: loc, sec, cat: sec.categorie });
+  }
+  for (const x of locaux) {
+    if (x.deleted || connus.has(x.id) || !(x.aEnvoyer || Date.now() - (x.envoyeA || 0) < 120000)) continue;
+    const s = secsLoc.get(x.sectionId);
+    items.push({ e: x, local: x, sec: null, cat: s ? s.categorie : '', attente: true });
+  }
+  return { secs, items };
+}
+// petite photo : celle du téléphone si elle y est encore, sinon la vignette publiée par le PC (gardée ensuite)
+const urlsVignettes = new Map();
+async function srcPhoto(e, local) {
+  const b = local && (local.photo || local.vignette); if (b) return URL.createObjectURL(b);
+  if (!e.photo) return null;
+  if (urlsVignettes.has(e.photo)) return urlsVignettes.get(e.photo);
+  let v = await lire('vignettes', e.photo).catch(() => null), blob = v && v.blob;
+  if (!blob && cle() && navigator.onLine) {
+    try {
+      const r = await fetch(`${API}/repos/${PROPRIETAIRE}/${DEPOT}/contents/config/vignettes/${encodeURIComponent(e.photo)}`, { headers: Object.assign(entetes(), { Accept: 'application/vnd.github.raw+json' }) });
+      if (r.ok) { blob = await r.blob(); await ecrire('vignettes', { id: e.photo, blob }); }
+    } catch (_) {}
+  }
+  if (!blob) return null;
+  const u = URL.createObjectURL(blob); urlsVignettes.set(e.photo, u); return u;
+}
+function suivreRapport(id) { if (!rafraichissement) lireComplet(id).then(ch => { if (ch && vue.id === id && !$('fond').classList.contains('ouvert')) { rafraichissement = true; afficher().finally(() => rafraichissement = false); } }); }
+
 async function ecranRapport() {
   const r = await rapportAJour(vue.id); if (!r) return aller({ e: 'accueil' }, true);
   titre(r.titre, [fmtJour(r.dateEssai), r.matiere, r.codeSylob].filter(Boolean).join(' · '));
-  const vus = await elementsVus(r.id);
+  suivreRapport(r.id);
+  const vr = await vueReelle(r.id);
+  const vus = vr ? vr.items.map(i => ({ cat: i.cat })) : await elementsVus(r.id);
   const cats = categories(), ids = new Set(cats.map(c => c.id));
   const nbDe = test => vus.filter(v => test(v.cat)).length;
   const nAutres = nbDe(c => !ids.has(c));
@@ -381,7 +460,7 @@ async function ecranRapport() {
     const n = nbDe(x => x === c.id);
     return `<button class="ligne" data-cat="${esc(c.id)}"><span class="t"><b>${esc(c.nom)}</b></span><span class="nb${n ? '' : ' zero'}">${n}</span><span class="chev">›</span></button>`;
   }).join('')}${nAutres ? `<button class="ligne" data-cat="__autre"><span class="t"><b>Autres</b><span>Catégorie supprimée sur le PC</span></span><span class="nb">${nAutres}</span><span class="chev">›</span></button>` : ''}</div>
-  <p style="font-size:13px;color:var(--doux);text-align:center">Tu vois ici ce que <b>ce téléphone</b> a ajouté. Le rapport complet est sur le PC.</p>`;
+  <p style="font-size:13px;color:var(--doux);text-align:center">${vr ? 'Le rapport tel qu\'il est sur le PC, mis à jour en direct.' : 'Chargement du rapport du PC… (ce téléphone affiche pour l\'instant ses propres ajouts)'}</p>`;
   $('ecran').querySelectorAll('[data-cat]').forEach(b => b.onclick = () => aller({ e: 'categorie', id: r.id, cat: b.dataset.cat }));
 }
 function categorie(id) { return categories().find(c => c.id === id) || { id, nom: 'Autres', question: '' }; }
@@ -389,6 +468,9 @@ async function ecranCategorie() {
   const r = await rapportAJour(vue.id); if (!r) return aller({ e: 'accueil' }, true);
   const c = categorie(vue.cat), ids = new Set(categories().map(x => x.id));
   titre(c.nom, r.titre);
+  suivreRapport(r.id);
+  const vr = await vueReelle(r.id);
+  if (vr) return ecranCategorieReel(vr, c, ids);
   const els = (await elementsVus(r.id)).filter(v => vue.cat === '__autre' ? !ids.has(v.cat) : v.cat === c.id).map(v => v.x).sort((a, b) => a.creeLe.localeCompare(b.creeLe));
   $('ecran').innerHTML = (els.length ? els.map(x => `<div class="el" data-el="${esc(x.id)}">${x.type === 'photo' ? `<img data-img="${esc(x.id)}" alt="">` : ''}
       <div class="m">🕒 ${esc(fmtDH(x.creeLe))}<span class="etat">${x.aEnvoyer ? '⏳' : '✅'}</span></div>
@@ -402,6 +484,37 @@ async function ecranCategorie() {
   });
   if (vue.cat !== '__autre') $('actionsSec').classList.remove('cache');
   if (els.length && !rafraichissement) window.scrollTo(0, document.body.scrollHeight);
+}
+function ecranCategorieReel(vr, c, ids) {
+  const dansCat = cat => vue.cat === '__autre' ? !ids.has(cat) : cat === c.id;
+  const items = vr.items.filter(i => dansCat(i.cat));
+  const carte = i => {
+    const e = i.e;
+    return `<div class="el${e.masque ? ' masque' : ''}" data-el="${esc(e.id)}">${e.type === 'photo' ? `<img data-img="${esc(e.id)}" alt="">` : ''}
+      <div class="m">🕒 ${esc(fmtDH(e.creeLe))}${e.auteur ? ' · ' + esc(e.auteur) : ''}<span class="etat">${i.attente || (i.local && i.local.aEnvoyer) ? '⏳ envoi…' : e.masque ? '🚫 pas dans le PDF' : ''}</span></div>
+      <div class="tx${e.texte ? '' : ' vide2'}">${e.texte ? esc(e.texte) : (e.type === 'photo' && i.local ? 'Touche pour ajouter un commentaire' : '')}</div></div>`;
+  };
+  let h = '';
+  for (const s of vr.secs.filter(s => dansCat(s.categorie))) {
+    const l = items.filter(i => i.sec === s).sort((a, b) => cmpOrdre(a.e, b.e));
+    if (!l.length && !s.titre && !s.reponse) continue;
+    const q = c.question && s.reponse ? `<span>${esc(c.question)} : <b>${esc(s.reponse)}</b></span>` : (s.reponse ? `<span>${esc(s.reponse)}</span>` : '');
+    h += `<div class="secT${s.masque ? ' masque' : ''}"><b>${esc(s.titre || 'Section')}</b>${q}</div>` + l.map(carte).join('');
+  }
+  const att = items.filter(i => i.attente).sort((a, b) => String(a.e.creeLe).localeCompare(String(b.e.creeLe)));
+  if (att.length) h += `<div class="secT"><b>⏳ En cours d'envoi au PC</b></div>` + att.map(carte).join('');
+  $('ecran').innerHTML = (h || '<div class="vide">Rien dans cette catégorie. Ajoute une photo ou un commentaire avec les boutons ci-dessous.</div>') + '<div style="height:70px"></div>';
+  for (const i of items) if (i.e.type === 'photo') {
+    const im = $('ecran').querySelector(`[data-img="${i.e.id}"]`);
+    if (im) srcPhoto(i.e, i.local).then(u => { if (u) im.src = u; });
+  }
+  $('ecran').querySelectorAll('[data-el]').forEach(d => d.onclick = ev => {
+    const i = items.find(x => x.e.id === d.dataset.el); if (!i) return;
+    if (ev.target.tagName === 'IMG' && ev.target.src) { $('plein').querySelector('img').src = ev.target.src; $('plein').classList.add('ouvert'); return; }
+    if (i.local) feuilleElement(i.local); // ses propres ajouts : commentaire modifiable
+  });
+  if (vue.cat !== '__autre') $('actionsSec').classList.remove('cache');
+  if (items.length && !rafraichissement) window.scrollTo(0, document.body.scrollHeight);
 }
 $('plein').onclick = () => $('plein').classList.remove('ouvert');
 
@@ -464,7 +577,11 @@ async function enregistrerPhotos(rapportId, catId, photos, texte) {
 async function photosChoisies(ev) {
   const fichiers = [...ev.target.files]; ev.target.value = ''; if (!fichiers.length) return;
   let photos;
-  try { toast('⏳ Préparation…'); photos = await preparerPhotos(fichiers); } catch (e) { return alert('Photo non ajoutée : ' + e.message); }
+  $('chargementTexte').textContent = fichiers.length > 1 ? 'Préparation de ' + fichiers.length + ' photos…' : 'Préparation de la photo…';
+  $('chargement').classList.add('ouvert');
+  try { photos = await preparerPhotos(fichiers); } catch (e) { $('chargement').classList.remove('ouvert'); return alert('Photo non ajoutée : ' + e.message); }
+  if (photosPour === 'rapide') { try { await photoRapide(photos); } finally { $('chargement').classList.remove('ouvert'); } return; }
+  $('chargement').classList.remove('ouvert');
   if (photosPour === 'rapide') return photoRapide(photos);
   if (vue.e !== 'categorie' && vue.e !== 'section') return;
   const rid = vue.id, cat = vue.cat;
@@ -496,6 +613,7 @@ async function photoRapide(photos) {
   const montrer = () => { $('fApercu').src = URL.createObjectURL(photos[0].vignette); };
   const etapeRapport = () => {
     ouvrir(tete() + `<div class="etape">1 · Dans quel rapport ?</div>
+      <button class="b plein large" id="fNouveau" style="margin-bottom:12px">➕ Créer un nouveau rapport</button>
       ${tous.length > 6 ? '<label class="ch"><input id="fCherche" placeholder="🔍 Rechercher" autocomplete="off"></label>' : ''}
       <div class="carte" id="fListe"></div><button class="b large" id="fAnnuler">Annuler</button>`);
     montrer();
@@ -508,7 +626,34 @@ async function photoRapide(photos) {
     };
     if ($('fCherche')) $('fCherche').oninput = dessiner;
     dessiner();
+    $('fNouveau').onclick = etapeNouveau;
     $('fAnnuler').onclick = () => { if (confirm('Abandonner cette photo ?')) fermer(); };
+  };
+  const etapeNouveau = () => {
+    ouvrir(tete() + `<div class="etape">1 · Nouveau rapport</div>
+      <div class="info">ℹ️ Merci de garder <b>le même titre que la demande d'essai dans Nexplan</b>.</div>
+      <label class="ch">Titre *<input id="nTitre" autocomplete="off"></label><div id="proches"></div>
+      <label class="ch">Matière<input id="nMat" autocomplete="off"></label>
+      <label class="ch">Code Sylob<input id="nSylob" autocomplete="off"></label>
+      <label class="ch">Date de l'essai<input type="date" id="nDate" value="${aujourdhui()}"></label>
+      <div class="duo"><button class="b" id="fRetour">←</button><button class="b plein" id="nOk" style="flex:3">Créer et continuer</button></div>`);
+    montrer();
+    $('fRetour').onclick = etapeRapport;
+    $('nTitre').oninput = () => {
+      const q = normaliser($('nTitre').value);
+      const l = q.length < 3 ? [] : tous.filter(r => { const t = normaliser(r.titre); return t === q || t.includes(q) || q.includes(t); }).slice(0, 4);
+      $('proches').innerHTML = l.length ? `<div class="alerte">Ce rapport existe peut-être déjà. L'utiliser ?${l.map(r => `<button class="b large" data-r="${esc(r.id)}" style="background:#fff">📂 ${esc(r.titre)}</button>`).join('')}</div>` : '';
+      $('proches').querySelectorAll('[data-r]').forEach(b => b.onclick = () => { choix.r = tous.find(r => r.id === b.dataset.r); etapeCategorie(); });
+    };
+    $('nOk').onclick = async () => {
+      const t = $('nTitre').value.trim(); if (!t) return $('nTitre').focus();
+      const ex = tous.find(r => normaliser(r.titre) === normaliser(t));
+      if (ex) { choix.r = ex; return etapeCategorie(); }
+      const r = { id: uid(), titre: t, matiere: $('nMat').value.trim(), codeSylob: $('nSylob').value.trim(), dateEssai: $('nDate').value, creeLe: new Date().toISOString(), redacteur: auteur(), local: true, aEnvoyer: true, utiliseLe: Date.now() };
+      await ecrire('rapports', r);
+      tous.unshift(r); choix.r = r; etapeCategorie();
+    };
+    setTimeout(() => $('nTitre').focus(), 80);
   };
   const etapeCategorie = () => {
     ouvrir(tete() + `<div class="etape">2 · Quelle catégorie ?</div><p style="margin:-4px 2px 10px;font-weight:800;color:var(--nuit)">${esc(choix.r.titre)}</p>
@@ -559,7 +704,7 @@ async function majBarre(texte, ko) {
   if (!db) return;
   const { ss, es } = await aEnvoyer(), n = ss.length + es.length;
   $('transferer').disabled = enCours || !n;
-  $('transferer').textContent = enCours ? '⏳ Envoi en cours…' : n ? `⬆️ Transférer (${n})` : '✅ Tout est transféré';
+  $('transferer').textContent = enCours ? '⏳ Envoi automatique au PC…' : n ? `⬆️ ${n} en attente d'envoi` : '✅ Tout est envoyé au PC';
   $('etatEnvoi').className = ko ? 'ko' : '';
   $('etatEnvoi').textContent = texte || (n ? (navigator.onLine ? '' : '📴 Hors ligne') : '');
 }
@@ -601,17 +746,21 @@ async function transferer() {
       await deposer(`boite/lots/${nom}.json`, new TextEncoder().encode(JSON.stringify(lot)), 'Envoi ' + nom);
       // 3. marqués « envoyés » (sauf s'ils ont été modifiés pendant l'envoi) ; la grande photo est libérée, la vignette reste
       for (const x of secs) { const a = await lire('sections', x.id); if (a && a.modifiedAt === x.modifiedAt) { a.aEnvoyer = false; await ecrire('sections', a); } }
-      for (const x of els) { const a = await lire('elements', x.id); if (a && a.modifiedAt === x.modifiedAt) { a.aEnvoyer = false; if (a.photoEnvoyee) a.photo = null; await ecrire('elements', a); } }
+      for (const x of els) { const a = await lire('elements', x.id); if (a && a.modifiedAt === x.modifiedAt) { a.aEnvoyer = false; a.envoyeA = Date.now(); if (a.photoEnvoyee) a.photo = null; await ecrire('elements', a); } }
       r.aEnvoyer = false; r.envoyeLe = Date.now(); await ecrire('rapports', r);
     }
-    enCours = false; await majBarre('✅ Transféré au PC à ' + fmtH(new Date().toISOString()));
-    toast('✅ Transféré au PC'); if (vue.e === 'section') afficher();
+    enCours = false; await majBarre('✅ Envoyé au PC à ' + fmtH(new Date().toISOString()));
+    if (vue.e === 'categorie' && !$('fond').classList.contains('ouvert')) afficher();
+    // ajouté pendant l'envoi : on renvoie aussitôt
+    if (relance) { relance = false; envoiAuto(500); }
   } catch (e) {
     enCours = false;
-    if (!navigator.onLine) localStorage.setItem('re_attente', '1');
-    await majBarre(navigator.onLine ? '✗ ' + e.message : '📴 Réseau perdu : envoi automatique au retour du réseau', true);
+    localStorage.setItem('re_attente', '1');
+    await majBarre(navigator.onLine ? '✗ ' + e.message + ' — nouvel essai automatique' : '📴 Pas de réseau : envoi automatique au retour du réseau', true);
   }
 }
+// filet de sécurité : s'il reste quelque chose à envoyer, nouvel essai toutes les 20 s
+setInterval(async () => { if (!db || enCours || !navigator.onLine || !cle()) return; const r = await aEnvoyer(); if (r.ss.length || r.es.length) transferer(); }, 20000);
 $('transferer').onclick = transferer;
 window.addEventListener('online', () => { majBarre(); lireConfig(); if (localStorage.getItem('re_attente')) transferer(); });
 window.addEventListener('offline', () => majBarre());
@@ -625,7 +774,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { ma
   await afficher();
   await lireConfig();
   if (vue.e === 'accueil' || vue.e === 'rapport') afficher();
-  if (localStorage.getItem('re_attente') && navigator.onLine) transferer();
+  envoiAuto(1000); // ce qui restait à envoyer part tout seul à l'ouverture
 })();
 </script>
 </body>
