@@ -108,7 +108,7 @@ const fmtH = iso => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit',
 const fmtJour = s => { if (!s) return ''; const d = new Date(s + 'T12:00:00'); return isNaN(d) ? s : d.toLocaleDateString('fr-FR'); };
 const aujourdhui = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const CATS_DEFAUT = [
-  { id: 'produit', nom: 'Produit / matière à tester', question: 'Nom du produit ou de la matière' },
+  { id: 'produit', nom: 'Produit / matière à tester', question: '' },
   { id: 'essai', nom: 'Essai technique', question: 'Machine utilisée' },
   { id: 'resultat', nom: 'Résultat produit fini', question: 'Produits fabriqués, description' },
   { id: 'utilisation', nom: "Test d'utilisation (test de fatigue)", question: 'Méthode de test utilisée (ex. : dormi dessus 7 jours)' },
@@ -196,17 +196,28 @@ function bandeauInstall() {
   return `<div id="installer"><span class="tt">📲 Ajoute cette page à l'écran d'accueil</span>${ios ? 'Bouton <b>Partager</b> ⬆️ en bas de Safari → <b>« Sur l\'écran d\'accueil »</b>. Indispensable sur iPhone pour ne pas perdre tes saisies.' : 'Menu <b>⋮</b> de Chrome → <b>« Ajouter à l\'écran d\'accueil »</b>.'}
     <div style="text-align:right;margin-top:6px"><span id="installOk" style="text-decoration:underline">C'est fait</span></div></div>`;
 }
+// rapport supprimé sur le PC : il n'est plus dans la liste publiée → on ne le propose plus
+// (sauf s'il reste des saisies à envoyer, ou s'il vient d'être envoyé et que le PC ne l'a pas encore rangé)
+function supprimeSurPC(r, enAttente) {
+  if (localStorage.getItem('re_rapports') === null) return false;
+  if (rapportsDistants().some(d => d.id === r.id)) return false;
+  if (r.aEnvoyer || enAttente.has(r.id)) return false;
+  if (r.envoyeLe && Date.now() - r.envoyeLe < 15 * 60000) return false;
+  if (r.local && !r.envoyeLe) return false;
+  return true;
+}
 async function mesRapports() {
-  const rs = await lireTout('rapports'), secs = await lireTout('sections');
+  const rs = await lireTout('rapports'), secs = await lireTout('sections'), els = await lireTout('elements');
+  const enAttente = new Set([...secs, ...els].filter(x => x.aEnvoyer).map(x => x.rapportId));
   for (const r of rs) r.nbSec = secs.filter(s => s.rapportId === r.id && !s.deleted).length;
-  return rs.sort((a, b) => (b.utiliseLe || 0) - (a.utiliseLe || 0));
+  return rs.filter(r => !supprimeSurPC(r, enAttente)).sort((a, b) => (b.utiliseLe || 0) - (a.utiliseLe || 0));
 }
 async function ecranAccueil() {
   titre("Rapport d'essai", 'Bonjour ' + auteur());
   const recents = (await mesRapports()).filter(r => !r.cache).slice(0, 6);
   $('ecran').innerHTML = bandeauInstall() + `
     <p style="margin:4px 4px 14px;font-weight:800;color:var(--nuit);font-size:19px">Que veux-tu faire ?</p>
-    <button class="gros" id="gExistant"><span class="i">📂</span><span>Ajouter à un rapport existant<small>Choisir dans la liste</small></span></button>
+    <button class="gros" id="gExistant"><span class="i">📂</span><span>Ouvrir un rapport existant<small>Choisir dans la liste</small></span></button>
     <button class="gros plein" id="gNouveau"><span class="i">➕</span><span>Créer un nouveau rapport<small>Même titre que la demande d'essai dans Nexplan</small></span></button>
     ${recents.length ? `<div class="titreBloc">Récemment sur ce téléphone</div><div class="carte">${recents.map(r => ligneRapport(r)).join('')}</div>` : ''}`;
   $('gExistant').onclick = () => aller({ e: 'choisir' });
@@ -290,7 +301,7 @@ async function ecranCategorie() {
   titre(c.nom, r.titre);
   const secs = (await lireTout('sections')).filter(s => s.rapportId === r.id && !s.deleted && (vue.cat === '__autre' ? !ids.has(s.categorie) : s.categorie === c.id)).sort((a, b) => a.creeLe.localeCompare(b.creeLe));
   const els = await lireTout('elements');
-  $('ecran').innerHTML = (vue.cat === '__autre' ? '' : `<button class="gros plein" id="nvSec"><span class="i">➕</span><span>Nouvelle section${c.question ? `<small>${esc(c.question)} ?</small>` : ''}</span></button>`) +
+  $('ecran').innerHTML = (vue.cat === '__autre' ? '' : `<button class="gros plein" id="nvSec"><span class="i">📷</span><span>Ajouter une photo / commentaire${c.question ? `<small>${esc(c.question)} ?</small>` : ''}</span></button>`) +
     (secs.length ? `<div class="titreBloc">Sections de ce téléphone</div><div class="carte">${secs.map(s => {
       const e = els.filter(x => x.sectionId === s.id && !x.deleted), np = e.filter(x => x.type === 'photo').length, nt = e.length - np;
       return `<button class="ligne" data-sec="${esc(s.id)}"><span class="t"><b>${esc(s.titre || 'Section du ' + fmtDH(s.creeLe))}</b><span>${s.reponse ? esc(s.reponse) + ' · ' : ''}📷 ${np} · ✏️ ${nt}</span></span><span class="chev">›</span></button>`;
@@ -457,7 +468,7 @@ async function transferer() {
       // 3. marqués « envoyés » (sauf s'ils ont été modifiés pendant l'envoi) ; la grande photo est libérée, la vignette reste
       for (const x of secs) { const a = await lire('sections', x.id); if (a && a.modifiedAt === x.modifiedAt) { a.aEnvoyer = false; await ecrire('sections', a); } }
       for (const x of els) { const a = await lire('elements', x.id); if (a && a.modifiedAt === x.modifiedAt) { a.aEnvoyer = false; if (a.photoEnvoyee) a.photo = null; await ecrire('elements', a); } }
-      r.aEnvoyer = false; await ecrire('rapports', r);
+      r.aEnvoyer = false; r.envoyeLe = Date.now(); await ecrire('rapports', r);
     }
     enCours = false; await majBarre('✅ Transféré au PC à ' + fmtH(new Date().toISOString()));
     toast('✅ Transféré au PC'); if (vue.e === 'section') afficher();
