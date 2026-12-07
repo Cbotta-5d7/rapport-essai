@@ -3,309 +3,484 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#1f3a5f">
-<title>Rapport d'essai – Test transfert</title>
+<meta name="theme-color" content="#150B4E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Rapport d'essai">
+<title>Rapport d'essai</title>
 <style>
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: #eef1f5; color: #1c2430; font-size: 16px; }
-  header { background: #1f3a5f; color: #fff; padding: 14px 16px; font-weight: 600; font-size: 18px; position: sticky; top: 0; z-index: 5; }
-  header small { display: block; font-weight: 400; opacity: .75; font-size: 13px; margin-top: 2px; }
-  main { padding: 12px; padding-bottom: 110px; max-width: 640px; margin: 0 auto; }
-  .carte { background: #fff; border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
-  .carte h2 { font-size: 15px; margin: 0 0 10px; color: #1f3a5f; text-transform: uppercase; letter-spacing: .03em; }
-  label.champ { display: block; font-size: 13px; color: #5a6575; margin: 8px 0 4px; }
-  input[type=text], input[type=password], textarea { width: 100%; font-size: 16px; padding: 10px; border: 1px solid #c8d0db; border-radius: 8px; font-family: inherit; }
-  textarea { min-height: 90px; resize: vertical; }
-  button, .bouton { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 10px; font-size: 16px; font-weight: 600; padding: 12px 16px; cursor: pointer; font-family: inherit; }
-  .principal { background: #1f3a5f; color: #fff; }
-  .secondaire { background: #e3e8ef; color: #1f3a5f; }
-  .large { width: 100%; }
-  .photo-btn { background: #2d7d46; color: #fff; width: 100%; padding: 18px; font-size: 18px; }
-  #apercu { display: none; width: 100%; max-height: 260px; object-fit: contain; margin-top: 10px; border-radius: 8px; background: #000; }
-  .diag { list-style: none; padding: 0; margin: 0; }
-  .diag li { padding: 6px 0; border-bottom: 1px solid #eef1f5; display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
-  .diag li:last-child { border-bottom: 0; }
-  .elem { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid #eef1f5; align-items: flex-start; }
-  .elem:last-child { border-bottom: 0; }
-  .elem img { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; flex: none; background: #ddd; }
-  .elem .txt { flex: 1; min-width: 0; font-size: 14px; }
-  .elem .date { font-size: 12px; color: #5a6575; }
-  .elem .statut { font-size: 20px; flex: none; }
-  .elem .err { color: #b3261e; font-size: 12px; word-break: break-word; }
-  .vide { color: #8a94a3; font-size: 14px; text-align: center; padding: 10px; }
-  #barre { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); box-shadow: 0 -2px 8px rgba(0,0,0,.12); }
-  #barre .contenu { max-width: 640px; margin: 0 auto; }
-  #transferer { width: 100%; padding: 18px; font-size: 19px; background: #1f3a5f; color: #fff; }
-  #transferer:disabled { opacity: .55; }
-  #etatTransfert { text-align: center; font-size: 13px; color: #5a6575; margin-top: 6px; min-height: 16px; }
-  .ok { color: #2d7d46; } .ko { color: #b3261e; }
-  details summary { cursor: pointer; font-weight: 600; color: #1f3a5f; }
+  :root { --nuit:#150B4E; --rouge:#E2011A; --fond:#eceef3; --trait:#dcdaea; --texte:#24213d; --doux:#6b6890; --vert:#2d7d46; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; background:var(--fond); color:var(--texte); font-family:Lato, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; font-size:17px; }
+  button, input, textarea { font-family:inherit; font-size:inherit; color:inherit; }
+  header { position:sticky; top:0; z-index:10; background:var(--nuit); color:#fff; padding:calc(10px + env(safe-area-inset-top)) 12px 10px; display:flex; align-items:center; gap:10px; min-height:56px; }
+  header h1 { font-size:18px; margin:0; flex:1; font-weight:800; line-height:1.2; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  header h1 small { display:block; font-weight:400; font-size:12.5px; opacity:.75; }
+  .hbtn { background:rgba(255,255,255,.14); border:0; color:#fff; width:40px; height:40px; border-radius:10px; font-size:20px; flex:none; }
+  main { padding:14px 12px calc(110px + env(safe-area-inset-bottom)); max-width:640px; margin:0 auto; }
+  .gros { display:flex; align-items:center; gap:14px; width:100%; border:0; border-radius:16px; padding:20px 18px; margin-bottom:12px; background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.08); text-align:left; font-weight:800; font-size:18px; color:var(--nuit); }
+  .gros .i { font-size:30px; width:40px; text-align:center; }
+  .gros small { display:block; font-weight:400; font-size:13.5px; color:var(--doux); margin-top:3px; }
+  .gros.plein { background:var(--nuit); color:#fff; } .gros.plein small { color:#cfcbe8; }
+  .titreBloc { font-size:13px; font-weight:800; color:var(--doux); text-transform:uppercase; letter-spacing:.05em; margin:18px 4px 8px; }
+  .carte { background:#fff; border-radius:14px; box-shadow:0 1px 3px rgba(0,0,0,.07); overflow:hidden; margin-bottom:10px; }
+  .ligne { display:flex; align-items:center; gap:12px; padding:14px 14px; border-bottom:1px solid #f0eef7; width:100%; background:none; border-left:0; border-right:0; border-top:0; text-align:left; }
+  .ligne:last-child { border-bottom:0; }
+  .ligne .t { flex:1; min-width:0; }
+  .ligne .t b { display:block; color:var(--nuit); font-size:16.5px; }
+  .ligne .t span { display:block; font-size:13px; color:var(--doux); margin-top:2px; }
+  .ligne .chev { color:#b5b2cc; font-size:22px; }
+  .nb { background:var(--nuit); color:#fff; border-radius:12px; font-size:13px; font-weight:800; padding:3px 10px; min-width:28px; text-align:center; }
+  .nb.zero { background:#e3e1ee; color:var(--doux); }
+  .vide { text-align:center; color:var(--doux); padding:22px 10px; font-size:15px; }
+  label.ch { display:block; font-size:14px; color:var(--doux); margin:0 0 14px; }
+  label.ch input, label.ch textarea { display:block; width:100%; margin-top:5px; padding:13px 12px; border:1.5px solid #cfcce0; border-radius:10px; background:#fff; font-size:17px; color:var(--texte); }
+  label.ch textarea { min-height:120px; resize:vertical; }
+  input:focus, textarea:focus { outline:none; border-color:var(--nuit) !important; }
+  .info { background:#fff6e0; border:1px solid #f1d48a; color:#6b5210; padding:12px; border-radius:10px; font-size:15px; margin-bottom:14px; }
+  .alerte { background:#fdecee; border:1px solid #f4b8bf; color:#8c1020; padding:12px; border-radius:10px; font-size:14.5px; margin-bottom:14px; }
+  .alerte button { margin-top:8px; }
+  .b { border:0; border-radius:12px; padding:14px 16px; font-weight:800; font-size:17px; background:#e3e1ee; color:var(--nuit); }
+  .b.plein { background:var(--nuit); color:#fff; } .b.rouge { background:#fdecee; color:var(--rouge); }
+  .b.large { width:100%; }
+  .duo { display:flex; gap:10px; } .duo > * { flex:1; }
+  .el { background:#fff; border-radius:14px; box-shadow:0 1px 3px rgba(0,0,0,.07); margin-bottom:10px; overflow:hidden; }
+  .el img { width:100%; max-height:340px; object-fit:cover; display:block; background:#ddd; }
+  .el .m { display:flex; align-items:center; gap:8px; padding:9px 12px 0; font-size:13px; color:var(--doux); }
+  .el .m .etat { margin-left:auto; }
+  .el .tx { padding:6px 12px 12px; white-space:pre-wrap; font-size:16px; }
+  .el .tx.vide2 { color:#a7a4bd; font-style:italic; }
+  .q { background:#fff; border-radius:14px; padding:12px 14px; margin-bottom:12px; box-shadow:0 1px 3px rgba(0,0,0,.07); }
+  .q span { display:block; font-size:13px; color:var(--doux); }
+  .q b { font-size:16.5px; color:var(--nuit); }
+  .actionsSec { position:fixed; left:0; right:0; bottom:calc(76px + env(safe-area-inset-bottom)); padding:0 12px; z-index:9; }
+  .actionsSec .duo { max-width:640px; margin:0 auto; }
+  .actionsSec .b { padding:17px 10px; font-size:18px; box-shadow:0 4px 12px rgba(21,11,78,.25); }
+  .actionsSec .photo { background:var(--vert); color:#fff; }
+  #barre { position:fixed; left:0; right:0; bottom:0; z-index:11; background:#fff; padding:10px 12px calc(10px + env(safe-area-inset-bottom)); box-shadow:0 -2px 10px rgba(0,0,0,.1); }
+  #barre .in { max-width:640px; margin:0 auto; display:flex; align-items:center; gap:10px; }
+  #transferer { flex:1; border:0; border-radius:12px; padding:15px; font-size:17px; font-weight:800; background:var(--nuit); color:#fff; }
+  #transferer:disabled { background:#d9d7e6; color:#8f8ca8; }
+  #etatEnvoi { font-size:13px; color:var(--doux); max-width:45%; text-align:right; line-height:1.25; }
+  #etatEnvoi.ko { color:var(--rouge); }
+  #fond { position:fixed; inset:0; background:rgba(21,11,78,.5); z-index:20; display:none; align-items:flex-end; justify-content:center; }
+  #fond.ouvert { display:flex; }
+  #feuille { background:var(--fond); width:100%; max-width:640px; border-radius:18px 18px 0 0; padding:18px 14px calc(18px + env(safe-area-inset-bottom)); max-height:92vh; overflow:auto; }
+  #feuille h2 { margin:0 0 14px; color:var(--nuit); font-size:19px; }
+  #toast { position:fixed; left:50%; top:calc(70px + env(safe-area-inset-top)); transform:translateX(-50%); background:var(--nuit); color:#fff; padding:11px 16px; border-radius:12px; z-index:30; font-weight:700; font-size:15px; display:none; max-width:90vw; text-align:center; }
+  #toast.ouvert { display:block; }
+  #installer { background:#e9e6ff; border:1px solid #c9c2f5; color:var(--nuit); border-radius:12px; padding:12px; font-size:14.5px; margin-bottom:14px; }
+  #installer .tt { display:block; margin-bottom:4px; font-weight:800; }
+  .cache { display:none !important; }
+  #plein { position:fixed; inset:0; background:#000; z-index:25; display:none; align-items:center; justify-content:center; }
+  #plein.ouvert { display:flex; }
+  #plein img { max-width:100%; max-height:100%; }
 </style>
 </head>
 <body>
-<header>Rapport d'essai – Test transfert<small>Page de test : photo + commentaire → GitHub → PC</small></header>
-<main>
-
-  <div class="carte" id="carteReglages">
-    <details id="detailsReglages">
-      <summary>⚙️ Réglages de ce téléphone</summary>
-      <label class="champ" for="auteur">Ton nom (apparaîtra sur le rapport)</label>
-      <input type="text" id="auteur" placeholder="Ex. : Christophe">
-      <label class="champ" for="cle">Clé GitHub (github_pat_…)</label>
-      <input type="password" id="cle" placeholder="Colle la clé ici" autocomplete="off">
-      <div style="display:flex;gap:8px;margin-top:10px">
-        <button class="principal" id="enregistrerReglages" style="flex:1">Enregistrer</button>
-        <button class="secondaire" id="testerConnexion" style="flex:1">Tester la connexion</button>
-      </div>
-      <div id="etatReglages" style="font-size:14px;margin-top:8px"></div>
-    </details>
-  </div>
-
-  <div class="carte">
-    <h2>Diagnostic</h2>
-    <ul class="diag" id="diag"></ul>
-  </div>
-
-  <div class="carte">
-    <h2>Nouvelle saisie</h2>
-    <label class="bouton photo-btn" for="photo">📷 Prendre une photo</label>
-    <input type="file" id="photo" accept="image/*" capture="environment" hidden>
-    <img id="apercu" alt="Aperçu">
-    <label class="champ" for="commentaire">Commentaire</label>
-    <textarea id="commentaire" placeholder="Ce que tu observes…"></textarea>
-    <button class="principal large" id="ajouter" style="margin-top:10px">＋ Ajouter</button>
-  </div>
-
-  <div class="carte">
-    <h2>Saisies de ce téléphone</h2>
-    <div id="liste"></div>
-  </div>
-
-</main>
-<div id="barre"><div class="contenu">
-  <button id="transferer">⬆️ Transférer</button>
-  <div id="etatTransfert"></div>
+<header>
+  <button class="hbtn cache" id="retour" aria-label="Retour">←</button>
+  <h1 id="titre">Rapport d'essai</h1>
+  <button class="hbtn" id="reglages" aria-label="Réglages">⚙️</button>
+</header>
+<main id="ecran"></main>
+<div class="actionsSec cache" id="actionsSec"><div class="duo">
+  <label class="b photo" for="photo" style="text-align:center">📷 Photo</label>
+  <button class="b plein" id="ajTexte">✏️ Commentaire</button>
 </div></div>
+<input type="file" id="photo" accept="image/*" capture="environment" hidden>
+<div id="barre"><div class="in"><button id="transferer" disabled>⬆️ Transférer</button><div id="etatEnvoi"></div></div></div>
+<div id="fond"><div id="feuille"></div></div>
+<div id="toast"></div>
+<div id="plein"><img alt=""></div>
 
 <script>
 'use strict';
-// --- Configuration du test ---
-const PROPRIETAIRE = 'Cbotta-5d7';
-const DEPOT = 'rapport-essai-donnees';
-const DOSSIER = 'test';
-const API = 'https://api.github.com';
-
+const VERSION = '1.0.0';
+const PROPRIETAIRE = 'Cbotta-5d7', DEPOT = 'rapport-essai-donnees', API = 'https://api.github.com';
 const $ = id => document.getElementById(id);
-const fmtDate = iso => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'medium' });
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10));
+const normaliser = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const fmtDH = iso => { const d = new Date(iso); return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); };
+const fmtH = iso => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+const fmtJour = s => { if (!s) return ''; const d = new Date(s + 'T12:00:00'); return isNaN(d) ? s : d.toLocaleDateString('fr-FR'); };
+const aujourdhui = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const CATS_DEFAUT = [
+  { id: 'produit', nom: 'Produit / matière à tester', question: 'Nom du produit ou de la matière' },
+  { id: 'essai', nom: 'Essai technique', question: 'Machine utilisée' },
+  { id: 'resultat', nom: 'Résultat produit fini', question: 'Produits fabriqués, description' },
+  { id: 'utilisation', nom: "Test d'utilisation (test de fatigue)", question: 'Méthode de test utilisée (ex. : dormi dessus 7 jours)' },
+  { id: 'reste', nom: 'Reste à faire', question: '' }];
 
-// --- Identité de l'appareil (aléatoire, gardée sur le téléphone) ---
+/* ---------------------------------------------------------------- clé reçue par le QR code (#cle=…) */
+(() => {
+  const p = new URLSearchParams(location.hash.slice(1));
+  if (p.get('cle')) { localStorage.setItem('re_cle', p.get('cle')); history.replaceState(null, '', location.pathname); }
+})();
 let appareil = localStorage.getItem('re_appareil');
 if (!appareil) { appareil = Math.random().toString(36).slice(2, 8); localStorage.setItem('re_appareil', appareil); }
+const cle = () => localStorage.getItem('re_cle') || '';
+const auteur = () => localStorage.getItem('re_auteur') || '';
 
-// --- Mémoire locale : IndexedDB ---
-let db = null;
+/* ---------------------------------------------------------------- mémoire du téléphone (IndexedDB) */
+let db;
 function ouvrirBase() {
   return new Promise((ok, ko) => {
-    const r = indexedDB.open('rapport-essai-test', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('elements', { keyPath: 'id' });
-    r.onsuccess = () => ok(r.result);
-    r.onerror = () => ko(r.error);
+    const r = indexedDB.open('rapport-essai', 1);
+    r.onupgradeneeded = () => { for (const n of ['rapports', 'sections', 'elements']) r.result.createObjectStore(n, { keyPath: 'id' }); };
+    r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error);
   });
 }
-function tx(mode, fn) {
-  return new Promise((ok, ko) => {
-    const t = db.transaction('elements', mode);
-    const s = t.objectStore('elements');
-    const res = fn(s);
-    t.oncomplete = () => ok(res && res.result !== undefined ? res.result : undefined);
-    t.onerror = () => ko(t.error);
+function lireTout(store) { return new Promise((ok, ko) => { const q = db.transaction(store).objectStore(store).getAll(); q.onsuccess = () => ok(q.result); q.onerror = () => ko(q.error); }); }
+function lire(store, id) { return new Promise((ok, ko) => { const q = db.transaction(store).objectStore(store).get(id); q.onsuccess = () => ok(q.result); q.onerror = () => ko(q.error); }); }
+function ecrire(store, obj) { return new Promise((ok, ko) => { const t = db.transaction(store, 'readwrite'); t.objectStore(store).put(obj); t.oncomplete = () => ok(); t.onerror = () => ko(t.error); }); }
+// toute modification faite sur le téléphone : version +1 et « à envoyer »
+function modifie(x) { x.revTel = (x.revTel || 0) + 1; x.modifiedAt = Date.now(); x.aEnvoyer = true; }
+
+/* ---------------------------------------------------------------- configuration publiée par le PC (catégories + rapports) */
+function categories() { try { const c = JSON.parse(localStorage.getItem('re_cats')); if (c && c.length) return c; } catch (_) {} return CATS_DEFAUT; }
+function rapportsDistants() { try { return JSON.parse(localStorage.getItem('re_rapports')) || []; } catch (_) { return []; } }
+function entetes() { return { 'Authorization': 'Bearer ' + cle(), 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }; }
+async function lireConfig() {
+  if (!cle() || !navigator.onLine) return;
+  for (const [f, k, champ] of [['config/modele.json', 're_cats', 'categories'], ['config/rapports.json', 're_rapports', 'rapports']]) {
+    try {
+      const r = await fetch(`${API}/repos/${PROPRIETAIRE}/${DEPOT}/contents/${f}`, { headers: Object.assign(entetes(), { Accept: 'application/vnd.github.raw+json' }), cache: 'no-store' });
+      if (r.ok) { const j = await r.json(); if (Array.isArray(j[champ])) localStorage.setItem(k, JSON.stringify(j[champ])); }
+    } catch (_) {}
+  }
+}
+
+/* ---------------------------------------------------------------- navigation (le bouton retour du téléphone fonctionne) */
+let vue = { e: 'accueil' };
+function aller(v, remplacer) { vue = v; if (remplacer) history.replaceState(v, ''); else history.pushState(v, ''); afficher(); window.scrollTo(0, 0); }
+window.addEventListener('popstate', ev => { if ($('fond').classList.contains('ouvert')) { fermer(); } vue = ev.state || { e: 'accueil' }; afficher(); });
+$('retour').onclick = () => history.back();
+$('reglages').onclick = () => feuilleReglages();
+
+async function afficher() {
+  $('actionsSec').classList.add('cache');
+  if (!cle()) return ecranSansCle();
+  if (!auteur()) return ecranNom();
+  $('retour').classList.toggle('cache', vue.e === 'accueil');
+  const f = { accueil: ecranAccueil, choisir: ecranChoisir, nouveau: ecranNouveau, rapport: ecranRapport, categorie: ecranCategorie, section: ecranSection }[vue.e] || ecranAccueil;
+  await f();
+  majBarre();
+}
+function titre(t, s) { $('titre').innerHTML = esc(t) + (s ? `<small>${esc(s)}</small>` : ''); }
+
+/* ---------------------------------------------------------------- écrans */
+function ecranSansCle() {
+  titre("Rapport d'essai"); $('retour').classList.add('cache');
+  $('ecran').innerHTML = `<div class="carte" style="padding:16px">
+    <p style="margin-top:0"><b>Ce téléphone n'est pas encore relié à l'outil.</b></p>
+    <p>Sur le PC : <b>Rapport d'essai → ⚙️ Réglages → 📱 Téléphones</b>, puis scanne le QR code avec l'appareil photo de ce téléphone.</p>
+    <details><summary style="color:var(--doux)">Saisir la clé à la main</summary>
+      <label class="ch" style="margin-top:10px">Clé GitHub<input id="cleMain" autocomplete="off" placeholder="github_pat_…"></label>
+      <button class="b plein large" id="cleOk">Valider</button></details></div>`;
+  $('cleOk').onclick = () => { const c = $('cleMain').value.trim(); if (c) { localStorage.setItem('re_cle', c); afficher(); lireConfig(); } };
+}
+function ecranNom() {
+  titre("Rapport d'essai"); $('retour').classList.add('cache');
+  $('ecran').innerHTML = `<div class="carte" style="padding:16px"><h2 style="margin-top:0;color:var(--nuit)">Bienvenue !</h2>
+    <label class="ch">Ton nom (il apparaîtra sur tes photos et commentaires)<input id="nom" placeholder="Ex. : Botta Christophe" autocomplete="name"></label>
+    <button class="b plein large" id="nomOk">Continuer</button></div>`;
+  $('nomOk').onclick = () => { const n = $('nom').value.trim(); if (!n) return $('nom').focus(); localStorage.setItem('re_auteur', n); aller({ e: 'accueil' }, true); };
+}
+function bandeauInstall() {
+  const installe = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (installe || localStorage.getItem('re_installCache')) return '';
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  return `<div id="installer"><span class="tt">📲 Ajoute cette page à l'écran d'accueil</span>${ios ? 'Bouton <b>Partager</b> ⬆️ en bas de Safari → <b>« Sur l\'écran d\'accueil »</b>. Indispensable sur iPhone pour ne pas perdre tes saisies.' : 'Menu <b>⋮</b> de Chrome → <b>« Ajouter à l\'écran d\'accueil »</b>.'}
+    <div style="text-align:right;margin-top:6px"><span id="installOk" style="text-decoration:underline">C'est fait</span></div></div>`;
+}
+async function mesRapports() {
+  const rs = await lireTout('rapports'), secs = await lireTout('sections');
+  for (const r of rs) r.nbSec = secs.filter(s => s.rapportId === r.id && !s.deleted).length;
+  return rs.sort((a, b) => (b.utiliseLe || 0) - (a.utiliseLe || 0));
+}
+async function ecranAccueil() {
+  titre("Rapport d'essai", 'Bonjour ' + auteur());
+  const recents = (await mesRapports()).filter(r => !r.cache).slice(0, 6);
+  $('ecran').innerHTML = bandeauInstall() + `
+    <p style="margin:4px 4px 14px;font-weight:800;color:var(--nuit);font-size:19px">Que veux-tu faire ?</p>
+    <button class="gros" id="gExistant"><span class="i">📂</span><span>Ajouter à un rapport existant<small>Choisir dans la liste</small></span></button>
+    <button class="gros plein" id="gNouveau"><span class="i">➕</span><span>Créer un nouveau rapport<small>Même titre que la demande d'essai dans Nexplan</small></span></button>
+    ${recents.length ? `<div class="titreBloc">Récemment sur ce téléphone</div><div class="carte">${recents.map(r => ligneRapport(r)).join('')}</div>` : ''}`;
+  $('gExistant').onclick = () => aller({ e: 'choisir' });
+  $('gNouveau').onclick = () => aller({ e: 'nouveau' });
+  if ($('installOk')) $('installOk').onclick = () => { localStorage.setItem('re_installCache', '1'); $('installer').remove(); };
+  lierRapports();
+}
+function ligneRapport(r) {
+  const sous = [fmtJour(r.dateEssai), r.matiere, r.codeSylob].filter(Boolean).join(' · ');
+  return `<button class="ligne" data-rap="${esc(r.id)}"><span class="t"><b>${esc(r.titre)}</b><span>${esc(sous || '—')}${r.nbSec ? ' · ' + r.nbSec + ' section(s) ici' : ''}</span></span><span class="chev">›</span></button>`;
+}
+function lierRapports() { $('ecran').querySelectorAll('[data-rap]').forEach(b => b.onclick = () => ouvrirRapport(b.dataset.rap)); }
+async function tousLesRapports() {
+  const locaux = await mesRapports(), m = new Map();
+  for (const r of rapportsDistants()) m.set(r.id, Object.assign({}, r));
+  for (const r of locaux) if (!m.has(r.id) && r.local) m.set(r.id, r); else if (m.has(r.id)) m.get(r.id).nbSec = r.nbSec;
+  return [...m.values()];
+}
+async function ecranChoisir() {
+  titre('Rapport existant');
+  $('ecran').innerHTML = `<label class="ch"><input id="cherche" placeholder="🔍 Rechercher (titre, matière, code Sylob)" autocomplete="off"></label><div class="carte" id="liste"></div>
+    <p style="font-size:13px;color:var(--doux);text-align:center">Liste mise à jour par le PC${navigator.onLine ? '' : ' — hors ligne : dernière liste connue'}.</p>`;
+  const tous = (await tousLesRapports()).sort((a, b) => a.titre.localeCompare(b.titre));
+  const dessiner = () => {
+    const q = normaliser($('cherche').value);
+    const l = tous.filter(r => !q || normaliser([r.titre, r.matiere, r.codeSylob].join(' ')).includes(q));
+    $('liste').innerHTML = l.length ? l.map(ligneRapport).join('') : `<div class="vide">${q ? 'Aucun rapport ne correspond.' : 'Aucun rapport pour l\'instant.'}</div>`;
+    lierRapports();
+  };
+  $('cherche').oninput = dessiner; dessiner();
+  lireConfig().then(() => { if (vue.e === 'choisir') { tousLesRapports().then(t => { tous.length = 0; tous.push(...t.sort((a, b) => a.titre.localeCompare(b.titre))); dessiner(); }); } });
+}
+async function ecranNouveau() {
+  titre('Nouveau rapport');
+  $('ecran').innerHTML = `<div class="info">ℹ️ Merci de garder <b>le même titre que la demande d'essai dans Nexplan</b>.</div>
+    <label class="ch">Titre *<input id="nTitre" autocomplete="off"></label><div id="proches"></div>
+    <label class="ch">Matière<input id="nMat" autocomplete="off"></label>
+    <label class="ch">Code Sylob<input id="nSylob" autocomplete="off"></label>
+    <label class="ch">Date de l'essai<input type="date" id="nDate" value="${aujourdhui()}"></label>
+    <button class="b plein large" id="nOk">Créer le rapport</button>`;
+  const tous = await tousLesRapports();
+  $('nTitre').oninput = () => {
+    const q = normaliser($('nTitre').value);
+    const l = q.length < 3 ? [] : tous.filter(r => { const t = normaliser(r.titre); return t === q || t.includes(q) || q.includes(t); }).slice(0, 4);
+    $('proches').innerHTML = l.length ? `<div class="alerte">Ce rapport existe peut-être déjà. Ajouter dedans ?${l.map(r => `<button class="b large" data-rap="${esc(r.id)}" style="background:#fff">📂 ${esc(r.titre)}</button>`).join('')}</div>` : '';
+    $('proches').querySelectorAll('[data-rap]').forEach(b => b.onclick = () => ouvrirRapport(b.dataset.rap, true));
+  };
+  $('nOk').onclick = async () => {
+    const t = $('nTitre').value.trim(); if (!t) return $('nTitre').focus();
+    const ex = tous.find(r => normaliser(r.titre) === normaliser(t));
+    if (ex) return ouvrirRapport(ex.id, true);
+    const r = { id: uid(), titre: t, matiere: $('nMat').value.trim(), codeSylob: $('nSylob').value.trim(), dateEssai: $('nDate').value, creeLe: new Date().toISOString(), redacteur: auteur(), local: true, aEnvoyer: true, utiliseLe: Date.now() };
+    await ecrire('rapports', r);
+    aller({ e: 'rapport', id: r.id }, true);
+  };
+  setTimeout(() => $('nTitre').focus(), 50);
+}
+async function ouvrirRapport(id, remplacer) {
+  let r = await lire('rapports', id);
+  if (!r) { const d = rapportsDistants().find(x => x.id === id); if (!d) return; r = Object.assign({}, d, { local: false, aEnvoyer: false }); }
+  r.utiliseLe = Date.now(); r.cache = false; await ecrire('rapports', r);
+  aller({ e: 'rapport', id }, remplacer);
+}
+async function ecranRapport() {
+  const r = await lire('rapports', vue.id); if (!r) return aller({ e: 'accueil' }, true);
+  titre(r.titre, [fmtJour(r.dateEssai), r.matiere, r.codeSylob].filter(Boolean).join(' · '));
+  const secs = (await lireTout('sections')).filter(s => s.rapportId === r.id && !s.deleted);
+  const cats = categories(), ids = new Set(cats.map(c => c.id));
+  const autres = secs.filter(s => !ids.has(s.categorie));
+  $('ecran').innerHTML = `<div class="titreBloc">Choisis une catégorie</div><div class="carte">${cats.map(c => {
+    const n = secs.filter(s => s.categorie === c.id).length;
+    return `<button class="ligne" data-cat="${esc(c.id)}"><span class="t"><b>${esc(c.nom)}</b>${c.question ? `<span>${esc(c.question)}</span>` : ''}</span><span class="nb${n ? '' : ' zero'}">${n}</span><span class="chev">›</span></button>`;
+  }).join('')}${autres.length ? `<button class="ligne" data-cat="__autre"><span class="t"><b>Autres</b><span>Catégorie supprimée sur le PC</span></span><span class="nb">${autres.length}</span><span class="chev">›</span></button>` : ''}</div>
+  <p style="font-size:13px;color:var(--doux);text-align:center">Tu vois ici ce que <b>ce téléphone</b> a ajouté. Le rapport complet est sur le PC.</p>`;
+  $('ecran').querySelectorAll('[data-cat]').forEach(b => b.onclick = () => aller({ e: 'categorie', id: r.id, cat: b.dataset.cat }));
+}
+function categorie(id) { return categories().find(c => c.id === id) || { id, nom: 'Autres', question: '' }; }
+async function ecranCategorie() {
+  const r = await lire('rapports', vue.id); if (!r) return aller({ e: 'accueil' }, true);
+  const c = categorie(vue.cat), ids = new Set(categories().map(x => x.id));
+  titre(c.nom, r.titre);
+  const secs = (await lireTout('sections')).filter(s => s.rapportId === r.id && !s.deleted && (vue.cat === '__autre' ? !ids.has(s.categorie) : s.categorie === c.id)).sort((a, b) => a.creeLe.localeCompare(b.creeLe));
+  const els = await lireTout('elements');
+  $('ecran').innerHTML = (vue.cat === '__autre' ? '' : `<button class="gros plein" id="nvSec"><span class="i">➕</span><span>Nouvelle section${c.question ? `<small>${esc(c.question)} ?</small>` : ''}</span></button>`) +
+    (secs.length ? `<div class="titreBloc">Sections de ce téléphone</div><div class="carte">${secs.map(s => {
+      const e = els.filter(x => x.sectionId === s.id && !x.deleted), np = e.filter(x => x.type === 'photo').length, nt = e.length - np;
+      return `<button class="ligne" data-sec="${esc(s.id)}"><span class="t"><b>${esc(s.titre || 'Section du ' + fmtDH(s.creeLe))}</b><span>${s.reponse ? esc(s.reponse) + ' · ' : ''}📷 ${np} · ✏️ ${nt}</span></span><span class="chev">›</span></button>`;
+    }).join('')}</div>` : '<div class="vide">Aucune section pour l\'instant.</div>');
+  if ($('nvSec')) $('nvSec').onclick = () => feuilleSection(r, c, null);
+  $('ecran').querySelectorAll('[data-sec]').forEach(b => b.onclick = () => aller({ e: 'section', id: r.id, cat: vue.cat, sec: b.dataset.sec }));
+}
+async function ecranSection() {
+  const r = await lire('rapports', vue.id), s = await lire('sections', vue.sec);
+  if (!r || !s || s.deleted) return history.back();
+  const c = categorie(s.categorie);
+  titre(s.titre || 'Section du ' + fmtDH(s.creeLe), c.nom);
+  const els = (await lireTout('elements')).filter(x => x.sectionId === s.id && !x.deleted).sort((a, b) => a.creeLe.localeCompare(b.creeLe));
+  $('ecran').innerHTML = `<div class="q" id="modSec">${c.question ? `<span>${esc(c.question)}</span><b>${esc(s.reponse || '—')}</b>` : `<span>Section</span><b>${esc(s.titre || 'Sans titre')}</b>`}<span style="margin-top:4px">✏️ Modifier la section</span></div>
+    ${els.length ? els.map(x => `<div class="el" data-el="${esc(x.id)}">${x.type === 'photo' ? `<img data-img="${esc(x.id)}" alt="">` : ''}
+      <div class="m">🕒 ${esc(fmtDH(x.creeLe))}<span class="etat">${x.aEnvoyer ? '⏳' : '✅'}</span></div>
+      <div class="tx${x.texte ? '' : ' vide2'}">${x.texte ? esc(x.texte) : (x.type === 'photo' ? 'Touche pour ajouter une légende' : '')}</div></div>`).join('')
+      : '<div class="vide">Prends une photo ou écris un commentaire avec les boutons ci-dessous.</div>'}
+    <div style="height:70px"></div>`;
+  for (const x of els) if (x.type === 'photo') { const im = $('ecran').querySelector(`[data-img="${x.id}"]`); const b = x.photo || x.vignette; if (im && b) im.src = URL.createObjectURL(b); }
+  $('modSec').onclick = () => feuilleSection(r, c, s);
+  $('ecran').querySelectorAll('[data-el]').forEach(d => d.onclick = ev => {
+    const x = els.find(e => e.id === d.dataset.el);
+    if (ev.target.tagName === 'IMG' && (x.photo || x.vignette)) { $('plein').querySelector('img').src = ev.target.src; $('plein').classList.add('ouvert'); return; }
+    feuilleElement(x);
   });
+  $('actionsSec').classList.remove('cache');
+  window.scrollTo(0, document.body.scrollHeight);
 }
-const tous = () => tx('readonly', s => s.getAll());
-const sauver = el => tx('readwrite', s => s.put(el));
+$('plein').onclick = () => $('plein').classList.remove('ouvert');
 
-// --- Diagnostic ---
-const diag = {};
-function majDiag(cle, texte, ok) { diag[cle] = { texte, ok }; dessinerDiag(); }
-function dessinerDiag() {
-  const noms = { memoire: 'Mémoire du téléphone', persistant: 'Mémoire protégée (non effacée)', reseau: 'Réseau', github: 'Connexion GitHub' };
-  $('diag').innerHTML = Object.keys(noms).map(k => {
-    const d = diag[k];
-    const ic = !d ? '…' : d.ok === true ? '✅' : d.ok === false ? '❌' : '⚠️';
-    return `<li><span>${noms[k]}</span><span>${ic} ${d ? d.texte : ''}</span></li>`;
-  }).join('');
+/* ---------------------------------------------------------------- feuilles (saisie) */
+function ouvrir(html) { $('feuille').innerHTML = html; $('fond').classList.add('ouvert'); }
+function fermer() { $('fond').classList.remove('ouvert'); $('feuille').innerHTML = ''; }
+$('fond').addEventListener('click', e => { if (e.target === $('fond')) fermer(); });
+function feuilleSection(r, c, s) {
+  ouvrir(`<h2>${s ? 'Modifier la section' : 'Nouvelle section'}</h2>
+    ${c.question ? `<label class="ch"><b style="color:var(--nuit)">${esc(c.question)} *</b><input id="fRep" value="${esc(s ? s.reponse : '')}" autocomplete="off"></label>` : ''}
+    <label class="ch">Titre de la section (facultatif)<input id="fTitre" value="${esc(s ? s.titre : '')}" autocomplete="off" placeholder="Ex. : Réglage n°2"></label>
+    <div class="duo">${s ? '<button class="b rouge" id="fSuppr">🗑 Supprimer</button>' : '<button class="b" id="fAnnuler">Annuler</button>'}<button class="b plein" id="fOk">${s ? 'Enregistrer' : 'Créer'}</button></div>`);
+  const premier = $('fRep') || $('fTitre'); setTimeout(() => premier.focus(), 80);
+  if ($('fAnnuler')) $('fAnnuler').onclick = fermer;
+  if ($('fSuppr')) $('fSuppr').onclick = async () => {
+    if (!confirm('Supprimer cette section et tout son contenu ?')) return;
+    s.deleted = true; modifie(s); await ecrire('sections', s);
+    for (const x of (await lireTout('elements')).filter(e => e.sectionId === s.id && !e.deleted)) { x.deleted = true; modifie(x); await ecrire('elements', x); }
+    fermer(); history.back();
+  };
+  $('fOk').onclick = async () => {
+    const rep = $('fRep') ? $('fRep').value.trim() : '';
+    if (c.question && !rep) { $('fRep').focus(); $('fRep').style.borderColor = 'var(--rouge)'; return; }
+    if (s) { s.titre = $('fTitre').value.trim(); s.reponse = rep; modifie(s); await ecrire('sections', s); fermer(); afficher(); return; }
+    const ns = { id: uid(), rapportId: r.id, categorie: c.id, titre: $('fTitre').value.trim(), reponse: rep, creeLe: new Date().toISOString(), auteur: auteur() };
+    modifie(ns); await ecrire('sections', ns);
+    fermer(); aller({ e: 'section', id: r.id, cat: c.id, sec: ns.id });
+  };
 }
-function majReseau() { majDiag('reseau', navigator.onLine ? 'en ligne' : 'hors ligne', navigator.onLine); }
-
-async function testerGithub(silencieux) {
-  const cle = localStorage.getItem('re_cle');
-  if (!cle) { majDiag('github', 'clé non saisie', false); return false; }
-  try {
-    const r = await fetch(`${API}/repos/${PROPRIETAIRE}/${DEPOT}`, { headers: entetes(cle), cache: 'no-store' });
-    if (r.status === 200) {
-      const j = await r.json();
-      const ecr = j.permissions ? j.permissions.push : true;
-      majDiag('github', ecr ? 'OK (écriture autorisée)' : 'lecture seule !', ecr);
-      return ecr;
-    }
-    majDiag('github', r.status === 401 ? 'clé refusée' : r.status === 404 ? 'dépôt introuvable avec cette clé' : 'erreur ' + r.status, false);
-  } catch (e) { majDiag('github', navigator.onLine ? 'injoignable' : 'pas de réseau', false); }
-  return false;
+function feuilleElement(x) {
+  ouvrir(`<h2>${x.type === 'photo' ? 'Légende de la photo' : 'Commentaire'}</h2>
+    <label class="ch"><textarea id="fTexte" placeholder="${x.type === 'photo' ? 'Légende (facultatif)' : 'Ce que tu observes…'}">${esc(x.texte)}</textarea></label>
+    <div class="duo"><button class="b rouge" id="fSuppr">🗑 Supprimer</button><button class="b plein" id="fOk">Enregistrer</button></div>`);
+  setTimeout(() => $('fTexte').focus(), 80);
+  $('fSuppr').onclick = async () => { if (!confirm(x.type === 'photo' ? 'Supprimer cette photo ?' : 'Supprimer ce commentaire ?')) return; x.deleted = true; modifie(x); await ecrire('elements', x); fermer(); afficher(); };
+  $('fOk').onclick = async () => { const t = $('fTexte').value.trim(); if (x.type === 'texte' && !t) return $('fTexte').focus(); x.texte = t; modifie(x); await ecrire('elements', x); fermer(); afficher(); };
 }
-
-// --- Réglages ---
-$('auteur').value = localStorage.getItem('re_auteur') || '';
-if (localStorage.getItem('re_cle')) { $('cle').placeholder = 'Clé déjà enregistrée (laisser vide pour la garder)'; }
-else { $('detailsReglages').open = true; }
-$('enregistrerReglages').onclick = async () => {
-  localStorage.setItem('re_auteur', $('auteur').value.trim());
-  const c = $('cle').value.trim();
-  if (c) { localStorage.setItem('re_cle', c); $('cle').value = ''; $('cle').placeholder = 'Clé déjà enregistrée (laisser vide pour la garder)'; }
-  $('etatReglages').innerHTML = '<span class="ok">Enregistré sur ce téléphone.</span>';
-  await testerGithub();
+$('ajTexte').onclick = () => {
+  ouvrir(`<h2>Nouveau commentaire</h2><label class="ch"><textarea id="fTexte" placeholder="Ce que tu observes…"></textarea></label>
+    <div class="duo"><button class="b" id="fAnnuler">Annuler</button><button class="b plein" id="fOk">Ajouter</button></div>`);
+  setTimeout(() => $('fTexte').focus(), 80);
+  $('fAnnuler').onclick = fermer;
+  $('fOk').onclick = async () => {
+    const t = $('fTexte').value.trim(); if (!t) return $('fTexte').focus();
+    const x = { id: uid(), rapportId: vue.id, sectionId: vue.sec, type: 'texte', texte: t, creeLe: new Date().toISOString(), auteur: auteur() };
+    modifie(x); await ecrire('elements', x); fermer(); toast('✓ Commentaire ajouté'); afficher();
+  };
 };
-$('testerConnexion').onclick = async () => {
-  $('etatReglages').textContent = 'Test en cours…';
-  const ok = await testerGithub();
-  $('etatReglages').innerHTML = ok ? '<span class="ok">Connexion OK ✅</span>' : '<span class="ko">Échec : voir le diagnostic</span>';
-};
 
-// --- Photo : réduction à 1600 px, JPEG 0,8 ---
-let photoEnCours = null;
-function reduirePhoto(fichier) {
+/* ---------------------------------------------------------------- photo : réduite à 1600 px (JPEG), vignette 400 px */
+function reduire(fichier, max, qualite) {
   return new Promise((ok, ko) => {
-    const url = URL.createObjectURL(fichier);
-    const img = new Image();
+    const url = URL.createObjectURL(fichier), img = new Image();
     img.onload = () => {
-      const max = 1600, r = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
-      const c = document.createElement('canvas');
+      const r = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
       c.width = Math.round(img.naturalWidth * r); c.height = Math.round(img.naturalHeight * r);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(url);
-      c.toBlob(b => b ? ok(b) : ko(new Error('conversion impossible')), 'image/jpeg', 0.8);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      c.toBlob(b => b ? ok(b) : ko(new Error('conversion impossible')), 'image/jpeg', qualite);
     };
     img.onerror = () => { URL.revokeObjectURL(url); ko(new Error('photo illisible')); };
     img.src = url;
   });
 }
-$('photo').onchange = async e => {
-  const f = e.target.files[0]; if (!f) return;
+$('photo').onchange = async ev => {
+  const f = ev.target.files[0]; ev.target.value = ''; if (!f || vue.e !== 'section') return;
   try {
-    photoEnCours = await reduirePhoto(f);
-    $('apercu').src = URL.createObjectURL(photoEnCours); $('apercu').style.display = 'block';
-  } catch (err) { alert('Photo : ' + err.message); }
-  e.target.value = '';
+    const photo = await reduire(f, 1600, 0.82), vignette = await reduire(photo, 500, 0.7);
+    const x = { id: uid(), rapportId: vue.id, sectionId: vue.sec, type: 'photo', texte: '', photo, vignette, aPhoto: true, photoEnvoyee: false, creeLe: new Date().toISOString(), auteur: auteur() };
+    modifie(x); await ecrire('elements', x);
+    toast('✓ Photo ajoutée'); afficher();
+  } catch (e) { alert('Photo non ajoutée : ' + e.message); }
 };
 
-$('ajouter').onclick = async () => {
-  const commentaire = $('commentaire').value.trim();
-  if (!photoEnCours && !commentaire) { alert('Prends une photo ou écris un commentaire.'); return; }
-  const maintenant = new Date();
-  const horo = maintenant.toISOString().replace(/[-:]/g, '').replace(/\..+/, '');
-  const el = {
-    id: `${horo}_${appareil}_${Math.random().toString(36).slice(2, 6)}`,
-    creeLe: maintenant.toISOString(),
-    auteur: localStorage.getItem('re_auteur') || '',
-    appareil, commentaire,
-    photo: photoEnCours || null,
-    statut: 'attente', erreur: ''
-  };
-  await sauver(el);
-  photoEnCours = null; $('apercu').style.display = 'none'; $('commentaire').value = '';
-  await dessinerListe();
-};
-
-// --- Liste ---
-async function dessinerListe() {
-  const els = (await tous()).sort((a, b) => b.creeLe.localeCompare(a.creeLe));
-  $('liste').innerHTML = els.length ? '' : '<div class="vide">Aucune saisie pour l\'instant.</div>';
-  for (const el of els) {
-    const d = document.createElement('div'); d.className = 'elem';
-    const ic = el.statut === 'envoye' ? '✅' : el.statut === 'erreur' ? '❌' : el.statut === 'envoi' ? '🔄' : '⏳';
-    d.innerHTML = `${el.photo ? '<img>' : ''}<div class="txt"><div class="date">${fmtDate(el.creeLe)}</div><div class="c"></div>${el.erreur ? `<div class="err"></div>` : ''}</div><div class="statut">${ic}</div>`;
-    if (el.photo) d.querySelector('img').src = URL.createObjectURL(el.photo);
-    d.querySelector('.c').textContent = el.commentaire || '(photo seule)';
-    if (el.erreur) d.querySelector('.err').textContent = el.erreur;
-    $('liste').appendChild(d);
-  }
-  const att = els.filter(e => e.statut !== 'envoye').length;
-  $('etatTransfert').textContent = att ? `⏳ ${att} saisie(s) en attente d'envoi` : els.length ? '✅ Tout est envoyé' : '';
-  $('transferer').disabled = enCours || !att;
+/* ---------------------------------------------------------------- réglages du téléphone */
+function feuilleReglages() {
+  ouvrir(`<h2>⚙️ Réglages</h2>
+    <label class="ch">Ton nom<input id="rNom" value="${esc(auteur())}"></label>
+    <button class="b plein large" id="rOk">Enregistrer</button>
+    <p style="font-size:13px;color:var(--doux);margin-top:16px">Téléphone n° ${esc(appareil)} · version ${VERSION}<br>
+    ${cle() ? '✅ Relié à l\'outil du PC' : '❌ Pas relié'} · <span id="rCle" style="text-decoration:underline">changer la clé</span></p>`);
+  $('rOk').onclick = () => { const n = $('rNom').value.trim(); if (n) localStorage.setItem('re_auteur', n); fermer(); afficher(); };
+  $('rCle').onclick = () => { if (confirm('Oublier la clé de ce téléphone ? Il faudra rescanner le QR code.')) { localStorage.removeItem('re_cle'); fermer(); afficher(); } };
 }
 
-// --- Envoi vers GitHub ---
-function entetes(cle) {
-  return { 'Authorization': 'Bearer ' + cle, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
-}
-function octetsEnBase64(octets) {
-  let s = ''; const pas = 0x8000;
-  for (let i = 0; i < octets.length; i += pas) s += String.fromCharCode.apply(null, octets.subarray(i, i + pas));
-  return btoa(s);
-}
-const attendre = ms => new Promise(r => setTimeout(r, ms));
-async function deposer(cle, chemin, base64, message) {
-  const url = `${API}/repos/${PROPRIETAIRE}/${DEPOT}/contents/${chemin.split('/').map(encodeURIComponent).join('/')}`;
-  for (let essai = 1; essai <= 4; essai++) {
-    const r = await fetch(url, { method: 'PUT', headers: entetes(cle), body: JSON.stringify({ message, content: base64 }) });
-    if (r.status === 201 || r.status === 200) return;
-    if (r.status === 422) return; // déjà présent (envoi précédent interrompu) : rien à refaire
-    if (r.status === 409 && essai < 4) { await attendre(800 * essai); continue; } // un autre téléphone écrit en même temps
-    let msg = ''; try { msg = (await r.json()).message; } catch (_) {}
-    throw new Error(`GitHub ${r.status} ${msg}`);
-  }
-}
-
+/* ---------------------------------------------------------------- transfert vers le PC (via le dépôt GitHub privé) */
 let enCours = false;
+function toast(t) { $('toast').textContent = t; $('toast').classList.add('ouvert'); clearTimeout(toast.m); toast.m = setTimeout(() => $('toast').classList.remove('ouvert'), 2200); }
+async function aEnvoyer() {
+  const [rs, ss, es] = await Promise.all([lireTout('rapports'), lireTout('sections'), lireTout('elements')]);
+  return { rs, ss: ss.filter(x => x.aEnvoyer), es: es.filter(x => x.aEnvoyer || (x.aPhoto && !x.photoEnvoyee && !x.deleted)) };
+}
+async function majBarre(texte, ko) {
+  if (!db) return;
+  const { ss, es } = await aEnvoyer(), n = ss.length + es.length;
+  $('transferer').disabled = enCours || !n;
+  $('transferer').textContent = enCours ? '⏳ Envoi en cours…' : n ? `⬆️ Transférer (${n})` : '✅ Tout est transféré';
+  $('etatEnvoi').className = ko ? 'ko' : '';
+  $('etatEnvoi').textContent = texte || (n ? (navigator.onLine ? '' : '📴 Hors ligne') : '');
+}
+function octetsEnBase64(o) { let s = ''; for (let i = 0; i < o.length; i += 0x8000) s += String.fromCharCode.apply(null, o.subarray(i, i + 0x8000)); return btoa(s); }
+const attendre = ms => new Promise(r => setTimeout(r, ms));
+async function deposer(chemin, octets, message) {
+  const url = `${API}/repos/${PROPRIETAIRE}/${DEPOT}/contents/${chemin.split('/').map(encodeURIComponent).join('/')}`;
+  for (let i = 1; i <= 5; i++) {
+    const r = await fetch(url, { method: 'PUT', headers: entetes(), body: JSON.stringify({ message, content: octetsEnBase64(octets) }) });
+    if (r.ok || r.status === 422) return; // 422 : déjà présent (envoi précédent interrompu)
+    if (r.status === 409 && i < 5) { await attendre(700 * i + Math.random() * 500); continue; } // un autre téléphone écrit au même moment
+    let m = ''; try { m = (await r.json()).message; } catch (_) {}
+    throw new Error(r.status === 401 ? 'clé refusée : rescanne le QR code du PC' : `GitHub ${r.status} ${m}`);
+  }
+}
+const sansLocal = x => { const o = Object.assign({}, x); for (const k of ['photo', 'vignette', 'aEnvoyer', 'photoEnvoyee', 'aPhoto', 'rapportId', 'utiliseLe', 'local', 'cache', 'nbSec']) delete o[k]; return o; };
 async function transferer() {
   if (enCours) return;
-  const cle = localStorage.getItem('re_cle');
-  if (!cle) { $('detailsReglages').open = true; alert('Saisis d\'abord la clé GitHub dans les réglages.'); return; }
-  if (!navigator.onLine) { $('etatTransfert').textContent = '📴 Pas de réseau : l\'envoi partira dès le retour du réseau.'; return; }
-  enCours = true; $('transferer').disabled = true;
-  const els = (await tous()).filter(e => e.statut !== 'envoye').sort((a, b) => a.creeLe.localeCompare(b.creeLe));
-  let n = 0;
-  for (const el of els) {
-    n++; $('etatTransfert').textContent = `Envoi ${n}/${els.length}…`;
-    el.statut = 'envoi'; el.erreur = ''; await sauver(el); await dessinerListe();
-    try {
-      const jour = el.creeLe.slice(0, 10);
-      const meta = { id: el.id, creeLe: el.creeLe, auteur: el.auteur, appareil: el.appareil, commentaire: el.commentaire, photo: el.photo ? el.id + '.jpg' : null };
-      if (el.photo) {
-        const oct = new Uint8Array(await el.photo.arrayBuffer());
-        await deposer(cle, `${DOSSIER}/${jour}/${el.id}.jpg`, octetsEnBase64(oct), `Photo ${el.id}`);
+  if (!navigator.onLine) { localStorage.setItem('re_attente', '1'); return majBarre('📴 Pas de réseau : envoi automatique au retour du réseau', true); }
+  enCours = true; localStorage.removeItem('re_attente'); await majBarre();
+  try {
+    const { rs, ss, es } = await aEnvoyer();
+    const ids = new Set([...ss.map(x => x.rapportId), ...es.map(x => x.rapportId)]);
+    let nEnv = 0;
+    for (const rid of ids) {
+      const r = rs.find(x => x.id === rid); if (!r) continue;
+      const secs = ss.filter(x => x.rapportId === rid), els = es.filter(x => x.rapportId === rid);
+      // 1. les photos d'abord (dossier fixe : un envoi interrompu reprend sans rien perdre)
+      for (const x of els) if (x.aPhoto && !x.photoEnvoyee && !x.deleted && x.photo) {
+        $('etatEnvoi').textContent = `Photo ${++nEnv}…`;
+        await deposer(`boite/photos/${x.id}.jpg`, new Uint8Array(await x.photo.arrayBuffer()), 'Photo ' + x.id);
+        x.photoEnvoyee = true; await ecrire('elements', x);
       }
-      // le .json est écrit en dernier : sa présence signifie « envoi complet »
-      await deposer(cle, `${DOSSIER}/${jour}/${el.id}.json`, octetsEnBase64(new TextEncoder().encode(JSON.stringify(meta, null, 2))), `Saisie ${el.id}`);
-      el.statut = 'envoye';
-    } catch (e) {
-      el.statut = 'erreur'; el.erreur = navigator.onLine ? e.message : 'réseau perdu, réessai automatique';
+      // 2. puis le lot (sa présence = envoi complet)
+      const lot = { format: 1, appareil, auteur: auteur(), envoyeLe: new Date().toISOString(),
+        rapport: { id: r.id, titre: r.titre, dateEssai: r.dateEssai, matiere: r.matiere, codeSylob: r.codeSylob, creeLe: r.creeLe, redacteur: r.redacteur || auteur() },
+        sections: secs.map(sansLocal), elements: els.map(x => Object.assign(sansLocal(x), { photo: x.aPhoto ? x.id + '.jpg' : null })) };
+      const nom = new Date().toISOString().replace(/[-:]/g, '').replace(/\..+/, '') + '_' + appareil + '_' + Math.random().toString(36).slice(2, 7);
+      await deposer(`boite/lots/${nom}.json`, new TextEncoder().encode(JSON.stringify(lot)), 'Envoi ' + nom);
+      // 3. marqués « envoyés » (sauf s'ils ont été modifiés pendant l'envoi) ; la grande photo est libérée, la vignette reste
+      for (const x of secs) { const a = await lire('sections', x.id); if (a && a.modifiedAt === x.modifiedAt) { a.aEnvoyer = false; await ecrire('sections', a); } }
+      for (const x of els) { const a = await lire('elements', x.id); if (a && a.modifiedAt === x.modifiedAt) { a.aEnvoyer = false; if (a.photoEnvoyee) a.photo = null; await ecrire('elements', a); } }
+      r.aEnvoyer = false; await ecrire('rapports', r);
     }
-    await sauver(el);
+    enCours = false; await majBarre('✅ Transféré au PC à ' + fmtH(new Date().toISOString()));
+    toast('✅ Transféré au PC'); if (vue.e === 'section') afficher();
+  } catch (e) {
+    enCours = false;
+    if (!navigator.onLine) localStorage.setItem('re_attente', '1');
+    await majBarre(navigator.onLine ? '✗ ' + e.message : '📴 Réseau perdu : envoi automatique au retour du réseau', true);
   }
-  enCours = false;
-  await dessinerListe();
 }
 $('transferer').onclick = transferer;
+window.addEventListener('online', () => { majBarre(); lireConfig(); if (localStorage.getItem('re_attente')) transferer(); });
+window.addEventListener('offline', () => majBarre());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { majBarre(); if (localStorage.getItem('re_attente') && navigator.onLine) transferer(); } });
 
-// Retour du réseau : on renvoie automatiquement ce qui attend
-window.addEventListener('online', () => { majReseau(); transferer(); });
-window.addEventListener('offline', majReseau);
-
-// --- Démarrage ---
+/* ---------------------------------------------------------------- démarrage */
 (async () => {
-  dessinerDiag(); majReseau();
-  try { db = await ouvrirBase(); majDiag('memoire', 'OK', true); }
-  catch (e) { majDiag('memoire', 'indisponible : ' + e.message, false); return; }
-  if (navigator.storage && navigator.storage.persist) {
-    try {
-      const p = (await navigator.storage.persisted()) || (await navigator.storage.persist());
-      majDiag('persistant', p ? 'OK' : 'non accordée', p ? true : null);
-    } catch (_) { majDiag('persistant', 'non disponible', null); }
-  } else majDiag('persistant', 'non disponible', null);
-  // une saisie restée « en cours d'envoi » (page fermée pendant l'envoi) repasse en attente
-  for (const el of await tous()) if (el.statut === 'envoi') { el.statut = 'attente'; await sauver(el); }
-  await dessinerListe();
-  testerGithub();
+  try { db = await ouvrirBase(); } catch (e) { $('ecran').innerHTML = `<div class="alerte">Mémoire du téléphone indisponible : ${esc(e.message)}</div>`; return; }
+  try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (_) {}
+  history.replaceState(vue, '');
+  await afficher();
+  await lireConfig();
+  if (vue.e === 'accueil' || vue.e === 'rapport') afficher();
+  if (localStorage.getItem('re_attente') && navigator.onLine) transferer();
 })();
 </script>
 </body>
