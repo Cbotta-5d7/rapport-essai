@@ -101,7 +101,7 @@
   <h1 id="titre">Rapport d'essai</h1>
   <button class="hbtn" id="reglages" aria-label="Réglages">⚙️</button>
 </header>
-<main id="ecran"></main>
+<main id="ecran"><div class="vide" id="demarrage">Chargement…</div></main>
 <div class="actionsSec cache" id="actionsSec"><div class="duo">
   <button class="b photo" data-prendre="photo">📷 Photo</button>
   <button class="b galerie" data-prendre="galerie">🖼️ Galerie</button>
@@ -116,15 +116,35 @@
 <div id="plein"><img alt=""></div>
 
 <script>
-'use strict';
-// jamais de page blanche : toute erreur est affichée, avec un bouton pour recharger
-function erreurVisible(t) {
-  const e = document.getElementById('ecran'); if (!e) return;
-  e.innerHTML = `<div class="alerte"><b>Problème :</b> ${String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}<br><button class="b plein" onclick="location.reload()">↻ Recharger</button></div>`;
+// Filet de sécurité, dans un script à part (il marche même si le script principal plante) :
+// jamais de page blanche, et chaque problème est envoyé tout seul au PC (dossier « Diagnostics téléphone »)
+var demarre = false, etapeDemarrage = 'lecture du script', diagEnvoyes = 0;
+function envoyerDiag(message) {
+  try {
+    var cle = localStorage.getItem('re_cle'); if (!cle || diagEnvoyes++ > 3) return;
+    var app = localStorage.getItem('re_appareil') || 'inconnu';
+    var infos = { version: typeof VERSION !== 'undefined' ? VERSION : '?', appareil: app, auteur: localStorage.getItem('re_auteur'), etape: etapeDemarrage,
+      message: String(message), navigateur: navigator.userAgent, ecran: (document.getElementById('ecran') || {}).innerText, le: new Date().toISOString() };
+    var nom = new Date().toISOString().replace(/[-:]/g, '').replace(/\..+/, '') + '_' + app + '_' + Math.random().toString(36).slice(2, 6) + '.json';
+    var octets = new TextEncoder().encode(JSON.stringify(infos, null, 1)), s = '';
+    for (var i = 0; i < octets.length; i++) s += String.fromCharCode(octets[i]);
+    fetch('https://api.github.com/repos/Cbotta-5d7/rapport-essai-donnees/contents/boite/diag/' + nom, { method: 'PUT',
+      headers: { 'Authorization': 'Bearer ' + cle, 'Accept': 'application/vnd.github+json' }, body: JSON.stringify({ message: 'Diagnostic ' + nom, content: btoa(s) }) }).catch(function () {});
+  } catch (_) {}
 }
-window.addEventListener('error', ev => { if (!document.getElementById('ecran').innerHTML.trim()) erreurVisible((ev.message || 'erreur') + (ev.lineno ? ' (ligne ' + ev.lineno + ')' : '')); });
-window.addEventListener('unhandledrejection', ev => { if (!document.getElementById('ecran').innerHTML.trim()) erreurVisible(ev.reason && ev.reason.message || String(ev.reason)); });
-const VERSION = '1.6.1';
+function erreurVisible(t) {
+  var e = document.getElementById('ecran'); if (!e) return;
+  e.innerHTML = '<div class="alerte"><b>Problème :</b> ' + String(t).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }) +
+    '<br><small>(étape : ' + etapeDemarrage + ' · envoyé automatiquement au PC)</small><br><button class="b plein" onclick="location.reload()">↻ Recharger</button></div>';
+  envoyerDiag(t);
+}
+window.addEventListener('error', function (ev) { if (!demarre) erreurVisible((ev.message || 'erreur') + (ev.lineno ? ' (ligne ' + ev.lineno + ')' : '')); else envoyerDiag('après démarrage : ' + ev.message + ' (ligne ' + ev.lineno + ')'); });
+window.addEventListener('unhandledrejection', function (ev) { var m = ev.reason && ev.reason.message || String(ev.reason); if (!demarre) erreurVisible(m); else envoyerDiag('après démarrage : ' + m); });
+setTimeout(function () { if (!demarre) erreurVisible('le démarrage ne se termine pas (plus de 10 s).'); }, 10000);
+</script>
+<script>
+'use strict';
+const VERSION = '1.6.2';
 const PROPRIETAIRE = 'Cbotta-5d7', DEPOT = 'rapport-essai-donnees', API = 'https://api.github.com';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -277,7 +297,7 @@ async function mesRapports() {
   return rs.filter(r => !supprimeSurPC(r, enAttente)).sort((a, b) => (b.utiliseLe || 0) - (a.utiliseLe || 0));
 }
 // les derniers créés en premier
-const parCreation = (a, b) => String(b.creeLe || b.dateEssai || '').localeCompare(String(a.creeLe || a.dateEssai || '')) || a.titre.localeCompare(b.titre);
+const parCreation = (a, b) => String(b.creeLe || b.dateEssai || '').localeCompare(String(a.creeLe || a.dateEssai || '')) || String(a.titre || '').localeCompare(String(b.titre || ''));
 async function ecranAccueil() {
   titre("Rapport d'essai", 'Bonjour ' + auteur());
   $('ecran').innerHTML = bandeauInstall() + `
@@ -318,7 +338,7 @@ async function ecranChoisir() {
   titre('Rapport existant');
   $('ecran').innerHTML = `<label class="ch"><input id="cherche" placeholder="🔍 Rechercher (titre, matière, code Sylob)" autocomplete="off"></label><div class="carte" id="liste"></div>
     <p style="font-size:13px;color:var(--doux);text-align:center">Liste mise à jour par le PC${navigator.onLine ? '' : ' — hors ligne : dernière liste connue'}.</p>`;
-  const tous = (await tousLesRapports()).sort((a, b) => a.titre.localeCompare(b.titre));
+  const tous = (await tousLesRapports()).sort((a, b) => String(a.titre || '').localeCompare(String(b.titre || '')));
   const dessiner = () => {
     const q = normaliser($('cherche').value);
     const l = tous.filter(r => !q || normaliser([r.titre, r.matiere, r.codeSylob].join(' ')).includes(q));
@@ -326,7 +346,7 @@ async function ecranChoisir() {
     lierRapports();
   };
   $('cherche').oninput = dessiner; dessiner();
-  lireConfig().then(() => { if (vue.e === 'choisir') { tousLesRapports().then(t => { tous.length = 0; tous.push(...t.sort((a, b) => a.titre.localeCompare(b.titre))); dessiner(); }); } });
+  lireConfig().then(() => { if (vue.e === 'choisir') { tousLesRapports().then(t => { tous.length = 0; tous.push(...t.sort((a, b) => String(a.titre || '').localeCompare(String(b.titre || '')))); dessiner(); }); } });
 }
 async function ecranNouveau() {
   titre('Nouveau rapport');
@@ -617,7 +637,7 @@ function feuilleCommentaire(photos, valider, titreF) {
 async function photoRapide(photos) {
   const recents = (await mesRapports()).filter(r => !r.cache), tous = await tousLesRapports();
   const ordre = new Map(recents.map((r, i) => [r.id, i]));
-  tous.sort((a, b) => (ordre.has(a.id) ? ordre.get(a.id) : 999) - (ordre.has(b.id) ? ordre.get(b.id) : 999) || a.titre.localeCompare(b.titre));
+  tous.sort((a, b) => (ordre.has(a.id) ? ordre.get(a.id) : 999) - (ordre.has(b.id) ? ordre.get(b.id) : 999) || String(a.titre || '').localeCompare(String(b.titre || '')));
   const choix = {};
   const tete = () => `<img class="apercu" id="fApercu" alt="">${photos.length > 1 ? `<p style="margin:-6px 2px 12px;color:var(--doux);font-size:14px">${photos.length} photos</p>` : ''}`;
   const montrer = () => { $('fApercu').src = URL.createObjectURL(photos[0].vignette); };
@@ -778,10 +798,14 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { ma
 
 /* ---------------------------------------------------------------- démarrage */
 (async () => {
-  try { db = await ouvrirBase(); } catch (e) { $('ecran').innerHTML = `<div class="alerte">Mémoire du téléphone indisponible : ${esc(e.message)}</div>`; return; }
+  etapeDemarrage = 'ouverture de la mémoire du téléphone';
+  try { db = await ouvrirBase(); } catch (e) { return erreurVisible('mémoire du téléphone indisponible : ' + e.message); }
+  etapeDemarrage = 'stockage persistant';
   try { if (navigator.storage && navigator.storage.persist) await Promise.race([navigator.storage.persist(), attendre(1500)]); } catch (_) {}
   history.replaceState(vue, '');
-  try { await afficher(); } catch (e) { erreurVisible(e.message || e); }
+  etapeDemarrage = 'affichage de l\'accueil';
+  try { await afficher(); } catch (e) { return erreurVisible((e && e.message || e) + (e && e.stack ? ' — ' + String(e.stack).split('\n').slice(0, 3).join(' / ') : '')); }
+  demarre = true; etapeDemarrage = 'démarré';
   await lireConfig();
   if (vue.e === 'accueil' || vue.e === 'rapport') afficher();
   envoiAuto(1000); // ce qui restait à envoyer part tout seul à l'ouverture
