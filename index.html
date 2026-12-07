@@ -231,7 +231,7 @@ setTimeout(function () {
 </script>
 <script>
 'use strict';
-const VERSION = '1.15.1';
+const VERSION = '1.15.2';
 const PROPRIETAIRE = 'Cbotta-5d7', DEPOT = 'rapport-essai-donnees', API = 'https://api.github.com';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -760,7 +760,7 @@ function blocsA4(p) {
           // largeur : x.largeur (0,2 à 1 de la page) sinon la règle « photos par ligne » ; la hauteur suit la largeur
           const f = Math.min(1, Math.max(0.2, +x.largeur || 1 / n)), lw = f * (LARG_A4 + ECART_A4) - ECART_A4, h = Math.min(230, Math.round(hImg * lw / ((LARG_A4 + ECART_A4) / n - ECART_A4)));
           const fig = x.html ? x.html(h) : `<figure ${x.attrs || ''}><img src="${esc(x.src || '')}" style="max-height:${h}mm"><figcaption>${x.texte ? `<b>${esc(x.texte)}</b>` : ''}${x.meta ? `<span>${esc(x.meta)}</span>` : ''}</figcaption></figure>`;
-          photos.push({ f, html: `<div class="gc" style="width:${lw.toFixed(1)}mm">${fig}</div>` });
+          photos.push({ f, html: `<div class="gc" style="width:${(Math.floor(lw * 10) / 10).toFixed(1)}mm">${fig}</div>` });
         } else if (x.html) { vider(); b.push({ html: x.html(hImg) });
         } else {
           vider();
