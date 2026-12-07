@@ -179,7 +179,7 @@ setTimeout(function () {
 </script>
 <script>
 'use strict';
-const VERSION = '1.12.0';
+const VERSION = '1.12.1';
 const PROPRIETAIRE = 'Cbotta-5d7', DEPOT = 'rapport-essai-donnees', API = 'https://api.github.com';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -563,7 +563,22 @@ const LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAZcAAACnCAIAAABSCYZD
    Le PDF, l'aperçu du PC et l'aperçu du téléphone utilisent ces mêmes pages : ce qu'on voit = ce qui est imprimé.
    p = { titre, titreDoc, couleur, slogan, logo, champs:[[libellé, valeur]], parLigne,
          cats:[{ nom, secs:[{ titre, question, reponse, meta, attrs, els:[{ type:'photo'|'texte', texte, meta, src, attrs }] }] }] } */
-function cssPagesA4(couleur) {
+// polices autorisées pour l'en-tête (réglages) ; zones : td = titre du document, ti = titre du rapport, lb = intitulés, vl = valeurs
+const POLICES_A4 = ['Lato', 'Arial', 'Calibri', 'Segoe UI', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Georgia', 'Times New Roman', 'Cambria', 'Garamond', 'Courier New', 'Arial Black', 'Impact'];
+const ZONES_ENTETE = [['td', "Titre du document", 'td.doc .td', 17, true], ['ti', 'Titre du rapport', 'td.doc .ti', 13, true], ['lb', 'Intitulés (Date, Matière…)', 'td.lb', 7.5, false], ['vl', 'Valeurs', 'td.vl, td.vl div, td.vl input', 10.5, true]];
+function cssStylesEntete(s) {
+  if (!s) return '';
+  return ZONES_ENTETE.map(([k, , sel]) => {
+    const v = [], pol = s['st_' + k + '_police'], t = +s['st_' + k + '_taille'], g = s['st_' + k + '_gras'], c = s['st_' + k + '_coul'];
+    if (POLICES_A4.includes(pol)) v.push(`font-family:'${pol}', Arial, sans-serif`);
+    if (t >= 5 && t <= 40) v.push(`font-size:${t}pt`);
+    if (typeof g === 'boolean') v.push(`font-weight:${g ? 800 : 400}`);
+    if (s['st_' + k + '_ital'] === true) v.push('font-style:italic');
+    if (/^#[0-9a-fA-F]{6}$/.test(c || '')) v.push(`color:${c}`);
+    return v.length ? `\n  ${sel} { ${v.join('; ')}; }` : '';
+  }).join('');
+}
+function cssPagesA4(couleur, styles) {
   const coul = couleur || '#150B4E';
   return `@page { size:A4; margin:0; }
   * { box-sizing:border-box; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
@@ -589,7 +604,7 @@ function cssPagesA4(couleur) {
   figure { margin:0; text-align:center; }
   figure img { max-width:100%; display:block; margin:0 auto; border:.4pt solid #d6d3e4; }
   figcaption { font-size:8pt; margin-top:1mm; } figcaption b { display:block; font-size:9pt; color:#24213d; } figcaption span { color:#77758e; }
-  .t { margin:0 0 2.5mm; } .t p { margin:0; line-height:1.45; } .mt { font-size:8pt; color:#77758e; margin-bottom:.6mm; }`;
+  .t { margin:0 0 2.5mm; } .t p { margin:0; line-height:1.45; } .mt { font-size:8pt; color:#77758e; margin-bottom:.6mm; }` + cssStylesEntete(styles);
 }
 function enteteA4(p) {
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -640,7 +655,7 @@ function blocsA4(p) {
 }
 // mesure chaque bloc dans un cadre invisible (photos chargées), puis répartit sur des pages A4
 async function mettreEnPages(p) {
-  const css = cssPagesA4(p.couleur) + (p.cssEnPlus || ''), ent = enteteA4(p), blocs = blocsA4(p);
+  const css = cssPagesA4(p.couleur, p.styles) + (p.cssEnPlus || ''), ent = enteteA4(p), blocs = blocsA4(p);
   const f = document.createElement('iframe');
   f.style.cssText = 'position:fixed;left:-3000px;top:0;width:230mm;height:400mm;visibility:hidden;border:0';
   document.body.appendChild(f);
@@ -692,7 +707,7 @@ async function pagesA4(r, vr, ecranAttendu) {
   const srcs = new Map();
   await Promise.all(items.filter(i => i.e.type === 'photo').map(async i => { try { srcs.set(i.e.id, await srcPhoto(i.e, i.local)); } catch (_) {} }));
   const p = {
-    titre: r.titre, titreDoc: en.titreDoc, couleur: en.couleur, slogan: en.slogan, logo: LOGO, parLigne: mp.photosParLigne,
+    titre: r.titre, titreDoc: en.titreDoc, couleur: en.couleur, slogan: en.slogan, logo: LOGO, parLigne: mp.photosParLigne, styles: en,
     champs: [['dateEssai', "Date de l'essai", fmtJour(r.dateEssai)], ['redacteur', 'Rédacteur', r.redacteur], ['matiere', 'Matière', r.matiere], ['codeSylob', 'Code Sylob', r.codeSylob]].filter(c => en[c[0]] !== false).map(c => [c[1], c[2]]),
     cats: cats.map(c => ({ nom: c.nom, secs: vr.secs.filter(s => !s.masque && (c.id === '__autre' ? !ids.has(s.categorie) : s.categorie === c.id)).map(s => ({
       titre: s.titre, question: c.question, reponse: s.reponse, meta: meta(s),
