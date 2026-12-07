@@ -107,7 +107,7 @@
 
 <script>
 'use strict';
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const PROPRIETAIRE = 'Cbotta-5d7', DEPOT = 'rapport-essai-donnees', API = 'https://api.github.com';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -222,20 +222,32 @@ async function mesRapports() {
   for (const r of rs) r.nbSec = secs.filter(s => s.rapportId === r.id && !s.deleted).length;
   return rs.filter(r => !supprimeSurPC(r, enAttente)).sort((a, b) => (b.utiliseLe || 0) - (a.utiliseLe || 0));
 }
+// les derniers créés en premier
+const parCreation = (a, b) => String(b.creeLe || b.dateEssai || '').localeCompare(String(a.creeLe || a.dateEssai || '')) || a.titre.localeCompare(b.titre);
 async function ecranAccueil() {
   titre("Rapport d'essai", 'Bonjour ' + auteur());
-  const recents = (await mesRapports()).filter(r => !r.cache).slice(0, 6);
   $('ecran').innerHTML = bandeauInstall() + `
     <div class="rapide"><div class="tt">⚡ Ajouter une photo rapidement<small>Photo d'abord, puis le rapport et la catégorie</small></div>
       <div class="duo"><button class="b" data-prendre="photo">📷 Prendre</button><button class="b" data-prendre="galerie">🖼️ Galerie</button></div></div>
-    <p style="margin:4px 4px 14px;font-weight:800;color:var(--nuit);font-size:19px">Ou :</p>
-    <button class="gros" id="gExistant"><span class="i">📂</span><span>Ouvrir un rapport existant<small>Choisir dans la liste</small></span></button>
     <button class="gros plein" id="gNouveau"><span class="i">➕</span><span>Créer un nouveau rapport<small>Même titre que la demande d'essai dans Nexplan</small></span></button>
-    ${recents.length ? `<div class="titreBloc">Récemment sur ce téléphone</div><div class="carte">${recents.map(r => ligneRapport(r)).join('')}</div>` : ''}`;
-  $('gExistant').onclick = () => aller({ e: 'choisir' });
+    <div class="titreBloc">Rapports existants</div>
+    <div id="zoneCherche"></div><div class="carte" id="liste"></div>`;
   $('gNouveau').onclick = () => aller({ e: 'nouveau' });
   if ($('installOk')) $('installOk').onclick = () => { localStorage.setItem('re_installCache', '1'); $('installer').remove(); };
-  lierRapports();
+  let tous = [];
+  const dessiner = () => {
+    if (!$('liste')) return;
+    const q = $('cherche') ? normaliser($('cherche').value) : '';
+    const l = tous.filter(r => !q || normaliser([r.titre, r.matiere, r.codeSylob].join(' ')).includes(q));
+    $('liste').innerHTML = l.length ? l.map(ligneRapport).join('') : `<div class="vide">${q ? 'Aucun rapport ne correspond.' : 'Aucun rapport pour l\'instant.'}</div>`;
+    lierRapports();
+  };
+  const charger = async () => {
+    tous = (await tousLesRapports()).sort(parCreation);
+    if (tous.length > 6 && !$('cherche') && $('zoneCherche')) { $('zoneCherche').innerHTML = '<label class="ch"><input id="cherche" placeholder="🔍 Rechercher (titre, matière, code Sylob)" autocomplete="off"></label>'; $('cherche').oninput = dessiner; }
+    dessiner();
+  };
+  await charger();
 }
 function ligneRapport(r) {
   const sous = [fmtJour(r.dateEssai), r.matiere, r.codeSylob].filter(Boolean).join(' · ');
