@@ -9,6 +9,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Rapport d'essai">
 <title>Rapport d'essai</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-192-masque.png">
 <style>
   :root { --nuit:#150B4E; --rouge:#E2011A; --fond:#eceef3; --trait:#dcdaea; --texte:#24213d; --doux:#6b6890; --vert:#2d7d46; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -114,6 +117,28 @@
   #toast.ouvert { display:block; }
   #installer { background:#e9e6ff; border:1px solid #c9c2f5; color:var(--nuit); border-radius:12px; padding:12px; font-size:14.5px; margin-bottom:14px; }
   #installer .tt { display:block; margin-bottom:4px; font-weight:800; }
+  #installer.inst-btn { display:flex; align-items:center; gap:12px; background:#fff; border:1px solid var(--trait); box-shadow:0 2px 10px rgba(21,11,78,.08); }
+  /* ---------- retouche photo (rogner, tourner, retourner, taille) ---------- */
+  #retouche { position:fixed; inset:0; z-index:200; background:#0f0b26; display:none; flex-direction:column; color:#fff; touch-action:none; }
+  #retouche.ouvert { display:flex; }
+  .rt-haut { display:flex; align-items:center; justify-content:space-between; padding:calc(10px + env(safe-area-inset-top)) 12px 10px; }
+  .rt-haut b { font-size:16px; }
+  .rt-haut button { border:0; border-radius:10px; padding:10px 14px; font:700 15px Lato, 'Segoe UI', Arial; background:rgba(255,255,255,.12); color:#fff; }
+  .rt-haut #rtOk { background:var(--rouge); padding:10px 18px; }
+  #rtScene { flex:1; position:relative; display:flex; align-items:center; justify-content:center; min-height:0; }
+  #rtCanvas { touch-action:none; }
+  #rtInfo { text-align:center; font-size:12.5px; color:#b9b5d6; padding:4px 0 6px; }
+  .rt-bas { display:grid; grid-template-columns:repeat(5, 1fr); gap:4px; padding:8px 8px calc(12px + env(safe-area-inset-bottom)); background:#1a1438; }
+  .rt-bas button { border:0; background:transparent; color:#fff; display:flex; flex-direction:column; align-items:center; gap:4px; font:600 11.5px Lato, 'Segoe UI', Arial; padding:6px 0; border-radius:12px; }
+  .rt-bas button svg { width:26px; height:26px; }
+  .rt-bas button:active { background:rgba(255,255,255,.1); }
+  .rt-bas button span { white-space:nowrap; }
+  .rt-bas button em { font-style:normal; color:#ff6b7a; font-weight:800; }
+  .ph-boite { position:relative; }
+  .ph-retouche { position:absolute; right:10px; bottom:24px; border:0; border-radius:22px; background:rgba(21,11,78,.88); color:#fff; font:800 14px Lato, 'Segoe UI', Arial; padding:10px 14px; display:flex; align-items:center; gap:7px; box-shadow:0 3px 12px rgba(0,0,0,.3); }
+  .ph-retouche svg { width:18px; height:18px; }  #installer.inst-btn img { width:46px; height:46px; flex:none; }
+  #installer.inst-btn span { flex:1; font-size:13.5px; color:var(--doux); line-height:1.35; } #installer.inst-btn b { color:var(--nuit); font-size:15px; }
+  #installer.inst-btn .b { flex:none; padding:10px 16px; }
   .cache { display:none !important; }
   #chargement { position:fixed; inset:0; z-index:40; display:none; flex-direction:column; align-items:center; justify-content:center; gap:18px;
     background:rgba(21,11,78,.35); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); color:#fff; font-size:17px; text-shadow:0 1px 3px rgba(0,0,0,.4); }
@@ -146,6 +171,18 @@
 <div id="chargement"><div class="rond"></div><b id="chargementTexte">Préparation de la photo…</b></div>
 <div id="plein"><img alt=""></div>
 
+<div id="retouche">
+  <div class="rt-haut"><button id="rtAnnuler">Annuler</button><b>Modifier la photo</b><button id="rtOk">✓ OK</button></div>
+  <div id="rtScene"><canvas id="rtCanvas"></canvas></div>
+  <div id="rtInfo"></div>
+  <div class="rt-bas">
+    <button id="rtRot"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M20 11a8 8 0 1 0-2.3 5.7'/><path d='M20 4v7h-7'/></svg><span>Tourner</span></button>
+    <button id="rtMir"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 3v18'/><path d='M8 7 3 12l5 5V7z'/><path d='M16 7l5 5-5 5V7z' fill='currentColor'/></svg><span>Retourner</span></button>
+    <button id="rtFmt"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 2v14a2 2 0 0 0 2 2h14'/><path d='M18 22V8a2 2 0 0 0-2-2H2'/></svg><span>Rogner <em id="rtFmtV">libre</em></span></button>
+    <button id="rtTai"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M15 3h6v6'/><path d='M9 21H3v-6'/><path d='M21 3l-7 7'/><path d='M3 21l7-7'/></svg><span>Taille <em id="rtTaiV">100 %</em></span></button>
+    <button id="rtZero"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 12a9 9 0 1 0 3-6.7L3 8'/><path d='M3 3v5h5'/></svg><span>Annuler tout</span></button>
+  </div>
+</div>
 <script>
 // Filet de sécurité, dans un script à part (il marche même si le script principal plante) :
 // jamais de page blanche, et chaque problème est envoyé tout seul au PC (dossier « Diagnostics téléphone »)
@@ -179,7 +216,7 @@ setTimeout(function () {
 </script>
 <script>
 'use strict';
-const VERSION = '1.12.3';
+const VERSION = '1.13.0';
 const PROPRIETAIRE = 'Cbotta-5d7', DEPOT = 'rapport-essai-donnees', API = 'https://api.github.com';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -310,11 +347,18 @@ function ecranNom() {
     <button class="b plein large" id="nomOk">Continuer</button></div>`;
   $('nomOk').onclick = () => { const n = $('nom').value.trim(); if (!n) return $('nom').focus(); localStorage.setItem('re_auteur', n); aller({ e: 'accueil' }, true); };
 }
+// installation de l'appli (Chrome Android) : on garde l'invitation pour l'afficher sur un vrai bouton
+let invitInstall = null;
+window.addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); invitInstall = ev; if (typeof vue !== 'undefined' && vue && vue.e === 'accueil' && !document.getElementById('installGo')) try { afficher(); } catch (_) {} });
+window.addEventListener('appinstalled', () => { invitInstall = null; localStorage.setItem('re_installCache', '1'); const b = document.getElementById('installer'); if (b) b.remove(); });
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 function bandeauInstall() {
   const installe = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  if (installe || localStorage.getItem('re_installCache')) return '';
+  if (installe) return '';
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
-  return `<div id="installer"><span class="tt">📲 Ajoute cette page à l'écran d'accueil</span>${ios ? 'Bouton <b>Partager</b> ⬆️ en bas de Safari → <b>« Sur l\'écran d\'accueil »</b>. Indispensable sur iPhone pour ne pas perdre tes saisies.' : 'Menu <b>⋮</b> de Chrome → <b>« Ajouter à l\'écran d\'accueil »</b>.'}
+  if (!ios && invitInstall) return `<div id="installer" class="inst-btn"><img src="icone-192.png" alt=""><span><b>Installer l'appli</b><br>Rapport d'essai BM sur ton écran d'accueil</span><button class="b plein" id="installGo">Installer</button></div>`;
+  if (localStorage.getItem('re_installCache')) return '';
+  return `<div id="installer"><span class="tt">📲 Ajoute cette page à l'écran d'accueil</span>${ios ? 'Bouton <b>Partager</b> ⬆️ en bas de Safari → <b>« Sur l\'écran d\'accueil »</b>. Indispensable sur iPhone pour ne pas perdre tes saisies.' : 'Menu <b>⋮</b> de Chrome → <b>« Installer l\'appli »</b> (ou « Ajouter à l\'écran d\'accueil »).'}
     <div style="text-align:right;margin-top:6px"><span id="installOk" style="text-decoration:underline">C'est fait</span></div></div>`;
 }
 // rapport supprimé sur le PC : il n'est plus dans la liste publiée → on ne le propose plus
@@ -347,6 +391,7 @@ async function ecranAccueil() {
   $('gNouveau').onclick = () => aller({ e: 'nouveau' });
   $('gTexte').onclick = () => photoRapide([], null); // commentaire rapide : même chemin, sans photo
   if ($('installOk')) $('installOk').onclick = () => { localStorage.setItem('re_installCache', '1'); $('installer').remove(); };
+  if ($('installGo')) $('installGo').onclick = async () => { const p = invitInstall; invitInstall = null; if (!p) return; p.prompt(); try { const r = await p.userChoice; if (r.outcome === 'accepted') { $('installer') && $('installer').remove(); toast('✓ Appli installée'); } } catch (_) {} };
   let tous = [];
   const dessiner = () => {
     if (!$('liste')) return;
@@ -686,7 +731,18 @@ async function mettreEnPages(p) {
     const N = pages.length;
     const html = pages.map((l, k) => `<div class="page">${ent}${l.map(i => `<div class="blk">${blocs[i].html}</div>`).join('')}
       <div class="pied"><span>${esc(p.titre)}</span><span>Page ${k + 1} / ${N}</span></div></div>`);
-    return { css, pages: html, nb: N, document: `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(p.titre)}</title><style>${css}</style></head><body>${html.join('')}</body></html>` };
+    return { css, pages: html, nb: N, document: `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(p.titre)}</title><style>${css}</style></head><body>${html.join('')}<div id="retouche">
+  <div class="rt-haut"><button id="rtAnnuler">Annuler</button><b>Modifier la photo</b><button id="rtOk">✓ OK</button></div>
+  <div id="rtScene"><canvas id="rtCanvas"></canvas></div>
+  <div id="rtInfo"></div>
+  <div class="rt-bas">
+    <button id="rtRot"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M20 11a8 8 0 1 0-2.3 5.7'/><path d='M20 4v7h-7'/></svg><span>Tourner</span></button>
+    <button id="rtMir"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 3v18'/><path d='M8 7 3 12l5 5V7z'/><path d='M16 7l5 5-5 5V7z' fill='currentColor'/></svg><span>Retourner</span></button>
+    <button id="rtFmt"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 2v14a2 2 0 0 0 2 2h14'/><path d='M18 22V8a2 2 0 0 0-2-2H2'/></svg><span>Rogner <em id="rtFmtV">libre</em></span></button>
+    <button id="rtTai"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M15 3h6v6'/><path d='M9 21H3v-6'/><path d='M21 3l-7 7'/><path d='M3 21l7-7'/></svg><span>Taille <em id="rtTaiV">100 %</em></span></button>
+    <button id="rtZero"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 12a9 9 0 1 0 3-6.7L3 8'/><path d='M3 3v5h5'/></svg><span>Annuler tout</span></button>
+  </div>
+</div></body></html>` };
   } finally { f.remove(); }
 }
 /* ================================================================== fin du moteur de pages */
@@ -718,7 +774,7 @@ async function pagesA4(r, vr, ecranAttendu) {
     champs: [['dateEssai', "Date de l'essai", fmtJour(r.dateEssai)], ['redacteur', 'Rédacteur', r.redacteur], ['matiere', 'Matière', r.matiere], ['codeSylob', 'Code Sylob', r.codeSylob]].filter(c => en[c[0]] !== false).map(c => [c[1], c[2]]),
     cats: cats.map(c => { const ss = vr.secs.filter(s => !s.masque && (c.id === '__autre' ? !ids.has(s.categorie) : s.categorie === c.id)); return { nom: c.nom, question: c.question, reponse: ss.map(s => s.reponse).filter(Boolean).join('\n'), secs: ss.map(s => ({
       titre: s.titre, meta: meta(s),
-      els: items.filter(i => i.sec === s).sort((a, b) => cmpOrdre(a.e, b.e)).map(i => ({ type: i.e.type, texte: i.e.texte, meta: meta(i.e), src: srcs.get(i.e.id) || '' }))
+      els: items.filter(i => i.sec === s).sort((a, b) => cmpOrdre(a.e, b.e)).map(i => ({ type: i.e.type, texte: i.e.texte, riche: i.e.html && i.e.htmlPour === i.e.texte ? i.e.html : null, meta: meta(i.e), src: srcs.get(i.e.id) || '' }))
     })).filter(s => s.els.length || s.titre) }; })
   };
   if (!zone.firstChild) zone.innerHTML = '<div class="vide">Mise en pages A4…</div>';
@@ -861,29 +917,148 @@ async function photosChoisies(ev) {
   await enregistrerPhotos(rid, cat, photos, '');
   const nouveaux = (await lireTout('elements')).filter(x => !ids.has(x.id));
   afficher();
-  feuilleCommentaire(photos, async t => { for (const x of nouveaux) { x.texte = t; modifie(x); await ecrire('elements', x); } afficher(); }, photos.length > 1 ? photos.length + ' photos ajoutées' : '✓ Photo ajoutée');
+  feuilleCommentaire(photos, async t => { for (const x of nouveaux) { x.texte = t; modifie(x); await ecrire('elements', x); } afficher(); }, photos.length > 1 ? photos.length + ' photos ajoutées' : '✓ Photo ajoutée',
+    async p => { // photo déjà partie peut-être vers le PC : on la remplace par un nouvel élément (le PC ne réécrit jamais une photo reçue)
+      const ancien = nouveaux[0]; if (!ancien) return;
+      const avant = new Set((await lireTout('elements')).map(x => x.id));
+      await ajouterElement(rid, cat, { type: 'photo', texte: ancien.texte || '', photo: p.photo, vignette: p.vignette, aPhoto: true, photoEnvoyee: false, creeLe: ancien.creeLe, ordre: ancien.ordre });
+      const nv = (await lireTout('elements')).find(x => !avant.has(x.id));
+      const a = await lire('elements', ancien.id); if (a) { a.deleted = true; modifie(a); await ecrire('elements', a); }
+      if (nv) nouveaux[0] = nv; afficher();
+    });
 }
 $('photo').onchange = photosChoisies;
 $('galerie').onchange = photosChoisies;
-function feuilleCommentaire(photos, valider, titreF) {
-  ouvrir(`<h2>${esc(titreF)}</h2><img class="apercu" id="fApercu" alt="">
+function feuilleCommentaire(photos, valider, titreF, retoucher) {
+  ouvrir(`<h2>${esc(titreF)}</h2><div class="ph-boite"><img class="apercu" id="fApercu" alt=""><button class="ph-retouche" id="fRetouche" type="button"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 2v14a2 2 0 0 0 2 2h14'/><path d='M18 22V8a2 2 0 0 0-2-2H2'/></svg>Modifier la photo</button></div>
     <label class="ch"><textarea id="fTexte" placeholder="Commentaire (facultatif)"></textarea></label>
     <div class="duo"><button class="b" id="fPasser">Sans commentaire</button><button class="b plein" id="fOk">OK</button></div>`);
   $('fApercu').src = URL.createObjectURL(photos[0].vignette);
+  $('fRetouche').onclick = async () => {
+    try {
+      const b = await retoucherPhoto(photos[0].photo); if (!b) return;
+      photos[0].photo = b; photos[0].vignette = await reduire(b, 500, 0.7);
+      if (retoucher) await retoucher(photos[0]);
+      $('fApercu').src = URL.createObjectURL(photos[0].vignette); $('fApercu').style.objectFit = 'contain';
+    } catch (e) { alert('Photo non modifiée : ' + e.message); }
+  };
   $('fPasser').onclick = () => { fermer(); toast('✓ Photo ajoutée'); };
   $('fOk').onclick = async () => { const t = $('fTexte').value.trim(); fermer(); if (t) await valider(t); toast(t ? '✓ Photo et commentaire ajoutés' : '✓ Photo ajoutée'); };
 }
 
-/* ⚡ photo rapide : photo → rapport → catégorie → commentaire facultatif */
+/* ---------- retouche photo : rogner (coins / côtés), tourner, retourner, taille ---------- */
+const RT = { base: null, crop: null, echelle: 1, ratio: null, vue: null, gl: null, src: null };
+const RT_FORMATS = [[null, 'libre'], [1, '1:1'], [4 / 3, '4:3'], [3 / 4, '3:4'], [16 / 9, '16:9']];
+const RT_TAILLES = [1, 0.75, 0.5, 0.35];
+async function rtImage(blob) {
+  if (window.createImageBitmap) { try { return await createImageBitmap(blob); } catch (_) {} }
+  return await new Promise((ok, ko) => { const u = URL.createObjectURL(blob), i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('photo illisible')); i.src = u; });
+}
+function rtToile(img) { const c = document.createElement('canvas'); c.width = img.width || img.naturalWidth; c.height = img.height || img.naturalHeight; c.getContext('2d').drawImage(img, 0, 0); return c; }
+function retoucherPhoto(blob) {
+  return new Promise(async (fini, echec) => {
+    let img; try { img = await rtImage(blob); } catch (e) { return echec(e); }
+    RT.src = rtToile(img); RT.base = RT.src; RT.crop = { x: 0, y: 0, w: RT.base.width, h: RT.base.height }; RT.echelle = 1; RT.ratio = null; RT.fmt = 0; RT.tai = 0;
+    $('rtFmtV').textContent = 'libre'; $('rtTaiV').textContent = '100 %';
+    $('retouche').classList.add('ouvert'); history.pushState({ retouche: 1 }, '');
+    requestAnimationFrame(rtDessiner);
+    const fermerR = v => { $('retouche').classList.remove('ouvert'); window.removeEventListener('popstate', retour); fini(v); };
+    const retour = () => fermerR(null);
+    window.addEventListener('popstate', retour);
+    $('rtAnnuler').onclick = () => history.back();
+    $('rtOk').onclick = () => {
+      const c = RT.crop, w = Math.max(1, Math.round(c.w * RT.echelle)), h = Math.max(1, Math.round(c.h * RT.echelle)), o = document.createElement('canvas');
+      o.width = w; o.height = h; const g = o.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(RT.base, c.x, c.y, c.w, c.h, 0, 0, w, h);
+      o.toBlob(b => { window.removeEventListener('popstate', retour); $('retouche').classList.remove('ouvert'); history.back(); fini(b); }, 'image/jpeg', 0.85);
+    };
+  });
+}
+function rtDessiner() {
+  const c = $('rtCanvas'), sc = $('rtScene'), dpr = window.devicePixelRatio || 1, m = 26;
+  const k = Math.min((sc.clientWidth - m * 2) / RT.base.width, (sc.clientHeight - m * 2) / RT.base.height);
+  const W = RT.base.width * k, H = RT.base.height * k; RT.vue = { k, W, H };
+  c.style.width = W + 'px'; c.style.height = H + 'px'; c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+  const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.drawImage(RT.base, 0, 0, W, H);
+  const r = RT.crop, x = r.x * k, y = r.y * k, w = r.w * k, h = r.h * k;
+  g.fillStyle = 'rgba(0,0,0,.55)'; g.beginPath(); g.rect(0, 0, W, H); g.rect(x, y, w, h); g.fill('evenodd');
+  g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1; g.beginPath();
+  for (const t of [1 / 3, 2 / 3]) { g.moveTo(x + w * t, y); g.lineTo(x + w * t, y + h); g.moveTo(x, y + h * t); g.lineTo(x + w, y + h * t); }
+  g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.strokeRect(x, y, w, h);
+  // coins en équerre + poignées des côtés
+  g.lineWidth = 5; g.lineCap = 'round'; const L = Math.min(22, w / 3, h / 3);
+  for (const [px, py, sx, sy] of [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]]) { g.beginPath(); g.moveTo(px, py + sy * L); g.lineTo(px, py); g.lineTo(px + sx * L, py); g.stroke(); }
+  g.lineWidth = 5; for (const [px, py, hz] of [[x + w / 2, y, 1], [x + w / 2, y + h, 1], [x, y + h / 2, 0], [x + w, y + h / 2, 0]]) { g.beginPath(); if (hz) { g.moveTo(px - 12, py); g.lineTo(px + 12, py); } else { g.moveTo(px, py - 12); g.lineTo(px, py + 12); } g.stroke(); }
+  $('rtInfo').textContent = `${Math.round(r.w * RT.echelle)} × ${Math.round(r.h * RT.echelle)} px · tire les coins ou les côtés pour rogner`;
+}
+function rtPos(ev) { const b = $('rtCanvas').getBoundingClientRect(); return { x: (ev.clientX - b.left) / RT.vue.k, y: (ev.clientY - b.top) / RT.vue.k }; }
+function rtAppliquerRatio(ancre) {
+  if (!RT.ratio) return; const B = RT.base, r = RT.crop;
+  let w = r.w, h = w / RT.ratio; if (h > B.height) { h = B.height; w = h * RT.ratio; } if (w > B.width) { w = B.width; h = w / RT.ratio; }
+  const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+  RT.crop = { x: Math.min(Math.max(0, cx - w / 2), B.width - w), y: Math.min(Math.max(0, cy - h / 2), B.height - h), w, h };
+}
+(function lierRetouche() {
+  const c = $('rtCanvas');
+  c.addEventListener('pointerdown', ev => {
+    const p = rtPos(ev), r = RT.crop, t = 26 / RT.vue.k;
+    const g = Math.abs(p.x - r.x) < t, d = Math.abs(p.x - (r.x + r.w)) < t, hh = Math.abs(p.y - r.y) < t, b = Math.abs(p.y - (r.y + r.h)) < t;
+    const dansX = p.x > r.x - t && p.x < r.x + r.w + t, dansY = p.y > r.y - t && p.y < r.y + r.h + t;
+    let bord = dansX && dansY ? (hh ? 'n' : b ? 's' : '') + (g ? 'w' : d ? 'e' : '') : '';
+    if (!bord && !(p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h)) return;
+    try { c.setPointerCapture(ev.pointerId); } catch (_) {}
+    RT.gl = { bord, p0: p, r0: { ...r } };
+  });
+  c.addEventListener('pointermove', ev => {
+    const gl = RT.gl; if (!gl) return;
+    const p = rtPos(ev), dx = p.x - gl.p0.x, dy = p.y - gl.p0.y, r0 = gl.r0, B = RT.base, m = Math.max(40, Math.min(B.width, B.height) * 0.05);
+    if (!gl.bord) { RT.crop = { ...r0, x: Math.min(Math.max(0, r0.x + dx), B.width - r0.w), y: Math.min(Math.max(0, r0.y + dy), B.height - r0.h) }; }
+    else {
+      let x1 = r0.x, y1 = r0.y, x2 = r0.x + r0.w, y2 = r0.y + r0.h; const b = gl.bord;
+      if (b.includes('w')) x1 = Math.min(Math.max(0, x1 + dx), x2 - m); if (b.includes('e')) x2 = Math.max(Math.min(B.width, x2 + dx), x1 + m);
+      if (b.includes('n')) y1 = Math.min(Math.max(0, y1 + dy), y2 - m); if (b.includes('s')) y2 = Math.max(Math.min(B.height, y2 + dy), y1 + m);
+      if (RT.ratio) { const w = x2 - x1; let h = w / RT.ratio; if (b.includes('n')) y1 = Math.max(0, y2 - h); else y2 = Math.min(B.height, y1 + h); h = y2 - y1; const w2 = h * RT.ratio; if (b.includes('w')) x1 = x2 - w2; else x2 = x1 + w2; }
+      RT.crop = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+    }
+    rtDessiner();
+  });
+  const fin = () => { RT.gl = null; }; c.addEventListener('pointerup', fin); c.addEventListener('pointercancel', fin);
+  $('rtRot').onclick = () => { // quart de tour à droite
+    const B = RT.base, n = document.createElement('canvas'); n.width = B.height; n.height = B.width;
+    const g = n.getContext('2d'); g.translate(n.width, 0); g.rotate(Math.PI / 2); g.drawImage(B, 0, 0);
+    const c0 = RT.crop; RT.crop = { x: B.height - c0.y - c0.h, y: c0.x, w: c0.h, h: c0.w }; RT.base = n;
+    if (RT.ratio) { RT.ratio = 1 / RT.ratio; } rtDessiner();
+  };
+  $('rtMir').onclick = () => {
+    const B = RT.base, n = document.createElement('canvas'); n.width = B.width; n.height = B.height;
+    const g = n.getContext('2d'); g.translate(n.width, 0); g.scale(-1, 1); g.drawImage(B, 0, 0);
+    RT.crop = { ...RT.crop, x: B.width - RT.crop.x - RT.crop.w }; RT.base = n; rtDessiner();
+  };
+  $('rtFmt').onclick = () => { RT.fmt = (RT.fmt + 1) % RT_FORMATS.length; RT.ratio = RT_FORMATS[RT.fmt][0]; $('rtFmtV').textContent = RT_FORMATS[RT.fmt][1]; if (!RT.ratio) RT.crop = { x: 0, y: 0, w: RT.base.width, h: RT.base.height }; else { RT.crop = { x: 0, y: 0, w: RT.base.width, h: RT.base.height }; rtAppliquerRatio(); } rtDessiner(); };
+  $('rtTai').onclick = () => { RT.tai = (RT.tai + 1) % RT_TAILLES.length; RT.echelle = RT_TAILLES[RT.tai]; $('rtTaiV').textContent = Math.round(RT.echelle * 100) + ' %'; rtDessiner(); };
+  $('rtZero').onclick = () => { RT.base = RT.src; RT.crop = { x: 0, y: 0, w: RT.base.width, h: RT.base.height }; RT.echelle = 1; RT.ratio = null; RT.fmt = 0; RT.tai = 0; $('rtFmtV').textContent = 'libre'; $('rtTaiV').textContent = '100 %'; rtDessiner(); };
+  window.addEventListener('resize', () => { if ($('retouche').classList.contains('ouvert')) rtDessiner(); });
+})();/* ⚡ photo rapide : photo → rapport → catégorie → commentaire facultatif */
 async function photoRapide(photos, pret) {
   const recents = (await mesRapports()).filter(r => !r.cache), tous = await tousLesRapports();
   const ordre = new Map(recents.map((r, i) => [r.id, i]));
   tous.sort((a, b) => (ordre.has(a.id) ? ordre.get(a.id) : 999) - (ordre.has(b.id) ? ordre.get(b.id) : 999) || String(a.titre || '').localeCompare(String(b.titre || '')));
   const choix = {};
   const sansPhoto = !photos.length;
-  const tete = () => sansPhoto ? '' : `<img class="apercu" id="fApercu" alt="">${photos.length > 1 ? `<p style="margin:-6px 2px 12px;color:var(--doux);font-size:14px">${photos.length} photos</p>` : ''}`;
-  const urlApercu = sansPhoto ? null : URL.createObjectURL(photos[0].vignette || photos[0].apercu);
-  const montrer = () => { if (urlApercu && $('fApercu')) $('fApercu').src = urlApercu; };
+  const tete = () => sansPhoto ? '' : `<div class="ph-boite"><img class="apercu" id="fApercu" alt=""><button class="ph-retouche" id="fRetouche" type="button"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 2v14a2 2 0 0 0 2 2h14'/><path d='M18 22V8a2 2 0 0 0-2-2H2'/></svg>Modifier la photo</button></div>${photos.length > 1 ? `<p style="margin:-6px 2px 12px;color:var(--doux);font-size:14px">${photos.length} photos</p>` : ''}`;
+  let urlApercu = sansPhoto ? null : URL.createObjectURL(photos[0].vignette || photos[0].apercu);
+  const montrer = () => {
+    if (urlApercu && $('fApercu')) $('fApercu').src = urlApercu;
+    if ($('fRetouche')) $('fRetouche').onclick = async () => {
+      try {
+        const l = pret ? await pret : photos, p = l[0];
+        const b = await retoucherPhoto(p.photo); if (!b) return;
+        p.photo = b; p.vignette = await reduire(b, 500, 0.7);
+        urlApercu = URL.createObjectURL(p.vignette); if ($('fApercu')) $('fApercu').src = urlApercu;
+        if ($('fApercu')) $('fApercu').style.objectFit = 'contain';
+      } catch (e) { alert('Photo non modifiée : ' + e.message); }
+    };
+  };
   const etapeRapport = () => {
     ouvrir(tete() + `<div class="etape">1 · Dans quel rapport ?</div>
       <button class="b plein large" id="fNouveau" style="margin-bottom:12px">➕ Créer un nouveau rapport</button>
@@ -1060,5 +1235,16 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { ma
   envoiAuto(1000); // ce qui restait à envoyer part tout seul à l'ouverture
 })();
 </script>
-</body>
+<div id="retouche">
+  <div class="rt-haut"><button id="rtAnnuler">Annuler</button><b>Modifier la photo</b><button id="rtOk">✓ OK</button></div>
+  <div id="rtScene"><canvas id="rtCanvas"></canvas></div>
+  <div id="rtInfo"></div>
+  <div class="rt-bas">
+    <button id="rtRot"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M20 11a8 8 0 1 0-2.3 5.7'/><path d='M20 4v7h-7'/></svg><span>Tourner</span></button>
+    <button id="rtMir"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 3v18'/><path d='M8 7 3 12l5 5V7z'/><path d='M16 7l5 5-5 5V7z' fill='currentColor'/></svg><span>Retourner</span></button>
+    <button id="rtFmt"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 2v14a2 2 0 0 0 2 2h14'/><path d='M18 22V8a2 2 0 0 0-2-2H2'/></svg><span>Rogner <em id="rtFmtV">libre</em></span></button>
+    <button id="rtTai"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M15 3h6v6'/><path d='M9 21H3v-6'/><path d='M21 3l-7 7'/><path d='M3 21l7-7'/></svg><span>Taille <em id="rtTaiV">100 %</em></span></button>
+    <button id="rtZero"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 12a9 9 0 1 0 3-6.7L3 8'/><path d='M3 3v5h5'/></svg><span>Annuler tout</span></button>
+  </div>
+</div></body>
 </html>
