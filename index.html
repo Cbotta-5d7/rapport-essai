@@ -231,7 +231,7 @@ setTimeout(function () {
 </script>
 <script>
 'use strict';
-const VERSION = '1.15.2';
+const VERSION = '1.15.3';
 const PROPRIETAIRE = 'Cbotta-5d7', DEPOT = 'rapport-essai-donnees', API = 'https://api.github.com';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -658,10 +658,10 @@ function cssPagesA4(couleur, styles) {
   .pied span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   @media screen { body { background:#8f8ca3; padding:6mm 0; } .page { margin:0 auto 6mm; box-shadow:0 2px 12px rgba(0,0,0,.35); } }
   table.ent { width:100%; border-collapse:collapse; }
-  table.ent td { border:1.6pt solid #1B1B1B; padding:2.2mm 3mm; text-align:center; vertical-align:middle; }
-  td.logo { width:46mm; } td.logo img { max-width:38mm; max-height:17mm; display:block; margin:0 auto; } td.logo i { display:block; font-size:5.6pt; margin-top:1.2mm; letter-spacing:.02em; }
-  td.doc .td { font-size:17pt; font-weight:900; color:${coul}; letter-spacing:.06em; } td.doc .ti { font-size:13pt; font-weight:700; margin-top:1.5mm; }
-  td.lb { font-size:7.5pt; color:#55536d; text-transform:uppercase; letter-spacing:.04em; padding:1.2mm; } td.vl { font-size:10.5pt; font-weight:700; }
+  table.ent td { border:1.6pt solid #1B1B1B; padding:1.2mm 2.5mm; line-height:1.15; text-align:center; vertical-align:middle; }
+  td.logo { width:46mm; } td.logo img { max-width:36mm; max-height:14mm; display:block; margin:0 auto; } td.logo i { display:block; font-size:5.6pt; margin-top:.8mm; letter-spacing:.02em; }
+  td.doc .td { font-size:17pt; font-weight:900; color:${coul}; letter-spacing:.06em; } td.doc .ti { font-size:13pt; font-weight:700; margin-top:.6mm; }
+  td.lb { font-size:7.5pt; color:#55536d; text-transform:uppercase; letter-spacing:.04em; padding:.6mm 1mm; } td.vl { font-size:10.5pt; font-weight:700; } td.vl.long, td.vl.long div { font-size:8.5pt; line-height:1.2; } td.court { width:1%; white-space:nowrap; padding-left:2.5mm; padding-right:2.5mm; }
   .bande { height:0; margin:0 0 5mm; } /* plus de trait sous l'en-tête */
   .blk { display:flow-root; }
   h2.cat { background:${coul}; color:#fff; font-size:11pt; text-transform:uppercase; letter-spacing:.05em; padding:2mm 3.5mm; margin:3mm 0 3mm; }
@@ -680,6 +680,7 @@ function cssPagesA4(couleur, styles) {
   .qr p { margin:0; } .qr b { color:${coul}; }` + cssStylesEntete(styles);
 }
 function enteteA4(p) {
+  const lg = c => String(c[1] == null ? '' : c[1]).length, court = c => lg(c) <= 12, long = c => lg(c) > 40; // colonne serrée ; les valeurs longues (matière) prennent la place
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ch = p.champs || [], ed = !!p.edition; // edition : en-tête modifiable sur place (vue de travail)
   const val = c => !ed || !c[2] ? (esc(c[1]) || '—')
@@ -687,7 +688,7 @@ function enteteA4(p) {
     : `<div data-ent="${c[2]}" contenteditable="plaintext-only">${esc(c[3] != null ? c[3] : c[1])}</div>`;
   return `<table class="ent"><tr><td class="logo" rowspan="${ch.length ? 3 : 1}">${p.logo ? `<img src="${p.logo}">` : ''}${p.slogan !== false ? '<i>TOUT LE MONDE MÉRITE UN BON DODO®</i>' : ''}</td>
     <td class="doc" colspan="${Math.max(1, ch.length)}"><div class="td">${esc(p.titreDoc || "RAPPORT D'ESSAI")}</div><div class="ti"${ed ? ' data-ent="titre" contenteditable="plaintext-only"' : ''}>${esc(p.titre)}</div></td></tr>
-    ${ch.length ? `<tr>${ch.map(c => `<td class="lb">${esc(c[0])}</td>`).join('')}</tr><tr>${ch.map(c => `<td class="vl">${val(c)}</td>`).join('')}</tr>` : ''}</table><div class="bande"></div>`;
+    ${ch.length ? `<tr>${ch.map(c => `<td class="lb${court(c) ? ' court' : ''}">${esc(c[0])}</td>`).join('')}</tr><tr>${ch.map(c => `<td class="vl${court(c) ? ' court' : long(c) ? ' long' : ''}">${val(c)}</td>`).join('')}</tr>` : ''}</table><div class="bande"></div>`;
 }
 // texte mis en forme (gras, listes, couleurs…) : on ne garde que des balises et styles sûrs
 const RT_BALISES = { B: 1, STRONG: 1, I: 1, EM: 1, U: 1, S: 1, STRIKE: 1, SUB: 1, SUP: 1, MARK: 1, SPAN: 1, FONT: 1, P: 1, DIV: 1, BR: 1, UL: 1, OL: 1, LI: 1, BLOCKQUOTE: 1, H1: 1, H2: 1, H3: 1, H4: 1 };
