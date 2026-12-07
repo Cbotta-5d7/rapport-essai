@@ -10,8 +10,8 @@
 <meta name="apple-mobile-web-app-title" content="Essais BM">
 <title>Essais BM</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="192x192" href="icone-192.png">
-<link rel="apple-touch-icon" href="icone-192-masque.png">
+<link rel="icon" type="image/png" sizes="192x192" href="essais-bm-192.png">
+<link rel="apple-touch-icon" href="essais-bm-192-masque.png">
 <style>
   :root { --nuit:#150B4E; --rouge:#E2011A; --fond:#eceef3; --trait:#dcdaea; --texte:#24213d; --doux:#6b6890; --vert:#2d7d46; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -216,7 +216,7 @@ setTimeout(function () {
 </script>
 <script>
 'use strict';
-const VERSION = '1.13.1';
+const VERSION = '1.13.2';
 const PROPRIETAIRE = 'Cbotta-5d7', DEPOT = 'rapport-essai-donnees', API = 'https://api.github.com';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -356,7 +356,7 @@ function bandeauInstall() {
   const installe = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   if (installe) return '';
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
-  if (!ios && invitInstall) return `<div id="installer" class="inst-btn"><img src="icone-192.png" alt=""><span><b>Installer l'appli</b><br>Essais BM sur ton écran d'accueil</span><button class="b plein" id="installGo">Installer</button></div>`;
+  if (!ios && invitInstall) return `<div id="installer" class="inst-btn"><img src="essais-bm-192.png" alt=""><span><b>Installer l'appli</b><br>Essais BM sur ton écran d'accueil</span><button class="b plein" id="installGo">Installer</button></div>`;
   if (localStorage.getItem('re_installCache')) return '';
   return `<div id="installer"><span class="tt">📲 Ajoute cette page à l'écran d'accueil</span>${ios ? 'Bouton <b>Partager</b> ⬆️ en bas de Safari → <b>« Sur l\'écran d\'accueil »</b>. Indispensable sur iPhone pour ne pas perdre tes saisies.' : 'Menu <b>⋮</b> de Chrome → <b>« Installer l\'appli »</b> (ou « Ajouter à l\'écran d\'accueil »).'}
     <div style="text-align:right;margin-top:6px"><span id="installOk" style="text-decoration:underline">C'est fait</span></div></div>`;
