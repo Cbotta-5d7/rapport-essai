@@ -83,6 +83,8 @@
   .apercu { width:100%; max-height:200px; object-fit:cover; border-radius:12px; display:block; margin-bottom:14px; background:#ddd; }
   .etape { font-size:13px; font-weight:800; color:var(--doux); text-transform:uppercase; letter-spacing:.05em; margin:0 2px 8px; }
   #barre { position:fixed; left:0; right:0; bottom:0; z-index:11; background:#fff; padding:10px 12px calc(10px + env(safe-area-inset-bottom)); box-shadow:0 -2px 10px rgba(0,0,0,.1); }
+  #barre { display:none !important; } .actionsSec { bottom:calc(12px + env(safe-area-inset-bottom)) !important; }
+  .ap-nb { text-align:center; color:#6b6880; font-size:13px; margin:2px 0 10px; }
   #barre .in { max-width:640px; margin:0 auto; display:flex; align-items:center; gap:10px; }
   #transferer { flex:1; border:0; border-radius:12px; padding:15px; font-size:17px; font-weight:800; background:var(--nuit); color:#fff; }
   #transferer:disabled { background:#d9d7e6; color:#8f8ca8; }
@@ -160,7 +162,7 @@ setTimeout(function () {
 </script>
 <script>
 'use strict';
-const VERSION = '1.7.0';
+const VERSION = '1.8.0';
 const PROPRIETAIRE = 'Cbotta-5d7', DEPOT = 'rapport-essai-donnees', API = 'https://api.github.com';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -229,6 +231,7 @@ async function lireConfig() {
       if (r.ok) {
         if (r.headers.get('ETag')) etags[f] = r.headers.get('ETag');
         const j = await r.json();
+        if (champ === 'categories') { const t = JSON.stringify({ entete: j.entete || {}, miseEnPage: j.miseEnPage || {} }); if (localStorage.getItem('re_impr') !== t) { localStorage.setItem('re_impr', t); change = true; } }
         if (Array.isArray(j[champ])) { const t = JSON.stringify(j[champ]); if (localStorage.getItem(k) !== t) { localStorage.setItem(k, t); change = true; } }
       }
     } catch (_) {}
@@ -533,39 +536,152 @@ async function ecranCategorie() {
   if (vue.cat !== '__autre') $('actionsSec').classList.remove('cache');
   if (els.length && !rafraichissement) window.scrollTo(0, document.body.scrollHeight);
 }
-// Aperçu : tout le rapport dans l'ordre du PDF (sans ce qui est masqué), en lecture
+// Aperçu : les VRAIES pages A4 du PDF (même moteur que le PC : en-tête sur chaque page, numéros de page)
+const LOGO = 'data:image/png;base64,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';
+/* ================================================================== MOTEUR DE PAGES A4 (même code sur le PC et le téléphone)
+   Met le rapport en vraies pages A4 : l'en-tête est écrit en haut de CHAQUE page, numéro « Page x / N » en bas.
+   Le PDF, l'aperçu du PC et l'aperçu du téléphone utilisent ces mêmes pages : ce qu'on voit = ce qui est imprimé.
+   p = { titre, titreDoc, couleur, slogan, logo, champs:[[libellé, valeur]], parLigne,
+         cats:[{ nom, secs:[{ titre, question, reponse, meta, attrs, els:[{ type:'photo'|'texte', texte, meta, src, attrs }] }] }] } */
+function cssPagesA4(couleur) {
+  const coul = couleur || '#150B4E';
+  return `@page { size:A4; margin:0; }
+  * { box-sizing:border-box; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  html, body { margin:0; padding:0; }
+  body { font-family:Lato, 'Segoe UI', Arial, sans-serif; color:#24213d; font-size:10pt; }
+  .page { width:210mm; height:297mm; padding:11mm 11mm 0; position:relative; overflow:hidden; background:#fff; break-after:page; page-break-after:always; }
+  .page:last-child { break-after:auto; page-break-after:auto; }
+  .pied { position:absolute; left:11mm; right:11mm; bottom:6mm; display:flex; justify-content:space-between; gap:6mm; font-size:8pt; color:#77758e; }
+  .pied span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  @media screen { body { background:#8f8ca3; padding:6mm 0; } .page { margin:0 auto 6mm; box-shadow:0 2px 12px rgba(0,0,0,.35); } }
+  table.ent { width:100%; border-collapse:collapse; }
+  table.ent td { border:1.6pt solid #1B1B1B; padding:2.2mm 3mm; text-align:center; vertical-align:middle; }
+  td.logo { width:46mm; } td.logo img { max-width:38mm; max-height:17mm; display:block; margin:0 auto; } td.logo i { display:block; font-size:5.6pt; margin-top:1.2mm; letter-spacing:.02em; }
+  td.doc .td { font-size:17pt; font-weight:900; color:${coul}; letter-spacing:.06em; } td.doc .ti { font-size:13pt; font-weight:700; margin-top:1.5mm; }
+  td.lb { font-size:7.5pt; color:#55536d; text-transform:uppercase; letter-spacing:.04em; padding:1.2mm; } td.vl { font-size:10.5pt; font-weight:700; }
+  .bande { height:2.2mm; background:${coul}; margin:2.5mm 0 4mm; }
+  .blk { display:flow-root; }
+  h2.cat { background:${coul}; color:#fff; font-size:11pt; text-transform:uppercase; letter-spacing:.05em; padding:2mm 3.5mm; margin:3mm 0 3mm; }
+  h3 { font-size:11.5pt; color:${coul}; margin:1.5mm 0 1.5mm; border-bottom:.6pt solid #cfcde0; padding-bottom:1mm; display:flex; justify-content:space-between; align-items:baseline; gap:4mm; }
+  h3 span { font-size:8pt; color:#77758e; font-weight:400; white-space:nowrap; }
+  p.q { margin:0 0 2.5mm; }
+  .g { display:grid; gap:3.5mm; margin:0 0 3.5mm; align-items:start; }
+  figure { margin:0; text-align:center; }
+  figure img { max-width:100%; display:block; margin:0 auto; border:.4pt solid #d6d3e4; }
+  figcaption { font-size:8pt; margin-top:1mm; } figcaption b { display:block; font-size:9pt; color:#24213d; } figcaption span { color:#77758e; }
+  .t { margin:0 0 2.5mm; } .t p { margin:0; line-height:1.45; } .mt { font-size:8pt; color:#77758e; margin-bottom:.6mm; }`;
+}
+function enteteA4(p) {
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ch = p.champs || [];
+  return `<table class="ent"><tr><td class="logo" rowspan="${ch.length ? 3 : 1}">${p.logo ? `<img src="${p.logo}">` : ''}${p.slogan !== false ? '<i>TOUT LE MONDE MÉRITE UN BON DODO®</i>' : ''}</td>
+    <td class="doc" colspan="${Math.max(1, ch.length)}"><div class="td">${esc(p.titreDoc || "RAPPORT D'ESSAI")}</div><div class="ti">${esc(p.titre)}</div></td></tr>
+    ${ch.length ? `<tr>${ch.map(c => `<td class="lb">${esc(c[0])}</td>`).join('')}</tr><tr>${ch.map(c => `<td class="vl">${esc(c[1]) || '—'}</td>`).join('')}</tr>` : ''}</table><div class="bande"></div>`;
+}
+// blocs dans l'ordre ; « lie » = doit rester avec le bloc suivant (titre de catégorie, titre de section)
+function blocsA4(p) {
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const n = Math.min(3, Math.max(1, +p.parLigne || 2)), hImg = { 1: 125, 2: 82, 3: 56 }[n];
+  const b = [];
+  for (const c of p.cats || []) {
+    if (!c.secs || !c.secs.length) continue;
+    b.push({ html: `<h2 class="cat">${esc(c.nom)}</h2>`, lie: true });
+    for (const s of c.secs) {
+      // section sans titre : aucun mot « Section » inventé, on n'écrit rien
+      const tete = (s.titre ? `<h3>${esc(s.titre)}<span>${esc(s.meta || '')}</span></h3>` : '')
+        + (s.question && s.reponse ? `<p class="q"><b>${esc(s.question)} :</b> ${esc(s.reponse)}</p>` : (s.reponse ? `<p class="q">${esc(s.reponse)}</p>` : ''));
+      if (tete || s.attrs) b.push({ html: `<div ${s.attrs || ''}>${tete}</div>`, lie: true });
+      let photos = [];
+      const vider = () => {
+        for (let i = 0; i < photos.length; i += n) b.push({ html: `<div class="g" style="grid-template-columns:repeat(${n},1fr)">${photos.slice(i, i + n).join('')}</div>` });
+        photos = [];
+      };
+      for (const x of s.els || []) {
+        if (x.type === 'photo') {
+          photos.push(`<figure ${x.attrs || ''}><img src="${esc(x.src || '')}" style="max-height:${hImg}mm"><figcaption>${x.texte ? `<b>${esc(x.texte)}</b>` : ''}${x.meta ? `<span>${esc(x.meta)}</span>` : ''}</figcaption></figure>`);
+        } else {
+          vider();
+          // un long commentaire est coupé par paragraphes pour pouvoir passer sur la page suivante
+          const paras = String(x.texte || '').split(/\n+/);
+          paras.forEach((t, i) => b.push({ html: `<div class="t" ${x.attrs || ''}>${i === 0 && x.meta ? `<div class="mt">${esc(x.meta)}</div>` : ''}<p>${esc(t)}</p></div>` }));
+        }
+      }
+      vider();
+    }
+  }
+  return b;
+}
+// mesure chaque bloc dans un cadre invisible (photos chargées), puis répartit sur des pages A4
+async function mettreEnPages(p) {
+  const css = cssPagesA4(p.couleur), ent = enteteA4(p), blocs = blocsA4(p);
+  const f = document.createElement('iframe');
+  f.style.cssText = 'position:fixed;left:-3000px;top:0;width:230mm;height:400mm;visibility:hidden;border:0';
+  document.body.appendChild(f);
+  try {
+    const d = f.contentDocument;
+    d.open(); d.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>${css}</style></head><body style="background:#fff;padding:0">
+      <div id="mm" style="height:100mm"></div><div style="width:188mm"><div class="blk" id="ent">${ent}</div>${blocs.map((x, i) => `<div class="blk" data-i="${i}">${x.html}</div>`).join('')}</div></body></html>`); d.close();
+    await Promise.all([...d.images].map(im => im.complete ? 0 : new Promise(ok => { im.onload = im.onerror = ok; setTimeout(ok, 10000); })));
+    const mm = d.getElementById('mm').getBoundingClientRect().height / 100;
+    const hEnt = d.getElementById('ent').getBoundingClientRect().height / mm;
+    const h = [...d.querySelectorAll('[data-i]')].map(e => e.getBoundingClientRect().height / mm);
+    const dispo = 297 - 11 - 15 - hEnt - 1; // haut 11 mm, pied 15 mm
+    const pages = [[]]; let reste = dispo;
+    for (let i = 0; i < blocs.length; i++) {
+      let besoin = h[i];
+      for (let j = i; blocs[j] && blocs[j].lie && j + 1 < blocs.length; j++) besoin += h[j + 1]; // un titre ne reste jamais seul en bas de page
+      if (pages[pages.length - 1].length && besoin > reste && Math.min(besoin, h[i]) <= dispo) { pages.push([]); reste = dispo; }
+      pages[pages.length - 1].push(i); reste -= h[i];
+    }
+    const esc = s => String(s == null ? '' : s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    const N = pages.length;
+    const html = pages.map((l, k) => `<div class="page">${ent}${l.map(i => `<div class="blk">${blocs[i].html}</div>`).join('')}
+      <div class="pied"><span>${esc(p.titre)}</span><span>Page ${k + 1} / ${N}</span></div></div>`);
+    return { css, pages: html, nb: N, document: `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(p.titre)}</title><style>${css}</style></head><body>${html.join('')}</body></html>` };
+  } finally { f.remove(); }
+}
+/* ================================================================== fin du moteur de pages */
+function reglagesImpr() { try { return JSON.parse(localStorage.getItem('re_impr')) || {}; } catch (_) { return {}; } }
 async function ecranApercu() {
   const r = await rapportAJour(vue.id); if (!r) return aller({ e: 'accueil' }, true);
   titre('Aperçu', r.titre);
   suivreRapport(r.id);
   const vr = await vueReelle(r.id);
-  const ent = `<div class="ap-tete"><div class="ap-doc">RAPPORT D'ESSAI</div><div class="ap-titre">${esc(r.titre)}</div>
-    <div class="ap-champs">${[["Date de l'essai", fmtJour(r.dateEssai)], ['Rédacteur', r.redacteur], ['Matière', r.matiere], ['Code Sylob', r.codeSylob]].map(([l, v]) => `<div><span>${esc(l)}</span><b>${esc(v || '—')}</b></div>`).join('')}</div></div>`;
-  if (!vr) { $('ecran').innerHTML = ent + '<div class="vide">Chargement du rapport du PC…</div>'; return; }
+  if (!vr) { $('ecran').innerHTML = '<div class="vide">Chargement du rapport du PC…</div>'; return; }
+  const o = reglagesImpr(), en = o.entete || {}, mp = o.miseEnPage || {};
+  const meta = x => [mp.afficherDate !== false && x.creeLe ? fmtDH(x.creeLe) : '', mp.afficherAuteur !== false ? x.auteur : ''].filter(Boolean).join(' · ');
   const cats = categories().slice(), ids = new Set(cats.map(c => c.id));
   if (vr.secs.some(s => !ids.has(s.categorie))) cats.push({ id: '__autre', nom: 'Autres', question: '' });
   const items = vr.items.filter(i => !i.attente && !i.e.masque);
-  let h = '';
-  for (const c of cats) {
-    const secs = vr.secs.filter(s => !s.masque && (c.id === '__autre' ? !ids.has(s.categorie) : s.categorie === c.id));
-    let hc = '';
-    for (const s of secs) {
-      const l = items.filter(i => i.sec === s).sort((a, b) => cmpOrdre(a.e, b.e));
-      if (!l.length && !s.titre && !s.reponse) continue;
-      hc += `<div class="secT"><b>${esc(s.titre || 'Section')}</b>${s.reponse ? `<span>${c.question ? esc(c.question) + ' : ' : ''}<b>${esc(s.reponse)}</b></span>` : ''}</div>`;
-      hc += l.map(i => i.e.type === 'photo'
-        ? `<figure class="ap-ph"><img data-img="${esc(i.e.id)}" alt=""><figcaption>${i.e.texte ? `<b>${esc(i.e.texte)}</b>` : ''}<span>${esc(fmtDH(i.e.creeLe))}${i.e.auteur ? ' · ' + esc(i.e.auteur) : ''}</span></figcaption></figure>`
-        : `<div class="ap-tx"><span>${esc(fmtDH(i.e.creeLe))}${i.e.auteur ? ' · ' + esc(i.e.auteur) : ''}</span>${esc(i.e.texte).replace(/\n/g, '<br>')}</div>`).join('');
-    }
-    if (hc) h += `<div class="ap-cat">${esc(c.nom)}</div>` + hc;
-  }
-  $('ecran').innerHTML = ent + (h || '<div class="vide">Ce rapport ne contient encore rien.</div>') + '<div style="height:30px"></div>';
-  for (const i of items) if (i.e.type === 'photo') {
-    const im = $('ecran').querySelector(`[data-img="${i.e.id}"]`);
-    if (im) { srcPhoto(i.e, i.local).then(u => { if (u) im.src = u; }); im.onclick = () => { if (im.src) { $('plein').querySelector('img').src = im.src; $('plein').classList.add('ouvert'); } }; }
-  }
-}
-function ecranCategorieReel(vr, c, ids) {
+  const srcs = new Map();
+  await Promise.all(items.filter(i => i.e.type === 'photo').map(async i => { try { srcs.set(i.e.id, await srcPhoto(i.e, i.local)); } catch (_) {} }));
+  const p = {
+    titre: r.titre, titreDoc: en.titreDoc, couleur: en.couleur, slogan: en.slogan, logo: LOGO, parLigne: mp.photosParLigne,
+    champs: [['dateEssai', "Date de l'essai", fmtJour(r.dateEssai)], ['redacteur', 'Rédacteur', r.redacteur], ['matiere', 'Matière', r.matiere], ['codeSylob', 'Code Sylob', r.codeSylob]].filter(c => en[c[0]] !== false).map(c => [c[1], c[2]]),
+    cats: cats.map(c => ({ nom: c.nom, secs: vr.secs.filter(s => !s.masque && (c.id === '__autre' ? !ids.has(s.categorie) : s.categorie === c.id)).map(s => ({
+      titre: s.titre, question: c.question, reponse: s.reponse, meta: meta(s),
+      els: items.filter(i => i.sec === s).sort((a, b) => cmpOrdre(a.e, b.e)).map(i => ({ type: i.e.type, texte: i.e.texte, meta: meta(i.e), src: srcs.get(i.e.id) || '' }))
+    })).filter(s => s.els.length || s.titre || s.reponse) }))
+  };
+  if (!$('ecran').querySelector('#pagesA4')) $('ecran').innerHTML = '<div class="vide">Mise en pages A4…</div>';
+  const pg = await mettreEnPages(p);
+  if (vue.e !== 'apercu') return;
+  // les pages A4 (794 px de large) réduites à la largeur de l'écran
+  const l = Math.min($('ecran').clientWidth || innerWidth - 24, 900), k = l / 794;
+  const y = scrollY;
+  $('ecran').innerHTML = `<div class="ap-nb">${pg.nb} page${pg.nb > 1 ? 's' : ''} A4 · exactement comme le PDF</div><div id="pagesA4" style="width:${l}px;overflow:hidden;margin:0 auto"><iframe style="width:794px;border:0;transform:scale(${k});transform-origin:0 0;display:block"></iframe></div><div style="height:30px"></div>`;
+  const f = $('ecran').querySelector('iframe');
+  f.onload = () => {
+    const d = f.contentDocument; if (!d || !d.body) return;
+    d.body.style.padding = '0'; d.body.style.background = 'transparent';
+    d.querySelectorAll('.page').forEach(x => { x.style.margin = '0 0 24px'; });
+    const ht = d.documentElement.scrollHeight;
+    f.style.height = ht + 'px'; $('pagesA4').style.height = Math.ceil(ht * k) + 'px';
+    scrollTo(0, y);
+    d.addEventListener('click', ev => { if (ev.target.tagName === 'IMG' && ev.target.closest('figure')) { $('plein').querySelector('img').src = ev.target.src; $('plein').classList.add('ouvert'); } });
+  };
+  f.srcdoc = pg.document;
+}function ecranCategorieReel(vr, c, ids) {
   const dansCat = cat => vue.cat === '__autre' ? !ids.has(cat) : cat === c.id;
   const items = vr.items.filter(i => dansCat(i.cat));
   const carte = i => {
@@ -579,7 +695,7 @@ function ecranCategorieReel(vr, c, ids) {
     const l = items.filter(i => i.sec === s).sort((a, b) => cmpOrdre(a.e, b.e));
     if (!l.length && !s.titre && !s.reponse) continue;
     const q = c.question && s.reponse ? `<span>${esc(c.question)} : <b>${esc(s.reponse)}</b></span>` : (s.reponse ? `<span>${esc(s.reponse)}</span>` : '');
-    h += `<div class="secT${s.masque ? ' masque' : ''}"><b>${esc(s.titre || 'Section')}</b>${q}</div>` + l.map(carte).join('');
+    h += `<div class="secT${s.masque ? ' masque' : ''}">${s.titre ? '<b>' + esc(s.titre) + '</b>' : ''}${q}</div>` + l.map(carte).join('');
   }
   const att = items.filter(i => i.attente).sort((a, b) => String(a.e.creeLe).localeCompare(String(b.e.creeLe)));
   if (att.length) h += `<div class="secT"><b>⏳ En cours d'envoi au PC</b></div>` + att.map(carte).join('');
@@ -786,7 +902,9 @@ async function majBarre(texte, ko) {
   $('transferer').disabled = enCours || !n;
   $('transferer').textContent = enCours ? '⏳ Envoi automatique au PC…' : n ? `⬆️ ${n} en attente d'envoi` : '✅ Tout est envoyé au PC';
   $('etatEnvoi').className = ko ? 'ko' : '';
+  if (ko && texte) toast(texte); // le bandeau est caché : seul un vrai problème s'affiche
   $('etatEnvoi').textContent = texte || (n ? (navigator.onLine ? '' : '📴 Hors ligne') : '');
+  // rien en attente : la barre disparaît (tout part tout seul au PC)
 }
 function octetsEnBase64(o) { let s = ''; for (let i = 0; i < o.length; i += 0x8000) s += String.fromCharCode.apply(null, o.subarray(i, i + 0x8000)); return btoa(s); }
 const attendre = ms => new Promise(r => setTimeout(r, ms));
