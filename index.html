@@ -52,6 +52,18 @@
   .el .tx { padding:6px 12px 12px; white-space:pre-wrap; font-size:16px; }
   .el .tx.vide2 { color:#a7a4bd; font-style:italic; }
   .el.masque, .secT.masque { opacity:.45; }
+  .ap-tete { background:#fff; border:2px solid #1b1b1b; border-radius:6px; padding:12px; text-align:center; margin-bottom:12px; }
+  .ap-doc { font-weight:900; color:var(--nuit); letter-spacing:.08em; font-size:17px; }
+  .ap-titre { font-weight:700; margin:4px 0 10px; }
+  .ap-champs { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .ap-champs div { border:1px solid #cfcde0; border-radius:4px; padding:4px; }
+  .ap-champs span { display:block; font-size:10.5px; color:var(--doux); text-transform:uppercase; }
+  .ap-champs b { font-size:14px; }
+  .ap-cat { background:var(--nuit); color:#fff; font-weight:800; text-transform:uppercase; letter-spacing:.04em; font-size:14px; padding:8px 10px; margin:18px 0 6px; border-radius:4px; }
+  .ap-ph { margin:8px 0 12px; text-align:center; }
+  .ap-ph img { width:100%; border:1px solid #d6d3e4; background:#ddd; min-height:60px; display:block; }
+  .ap-ph figcaption { font-size:13px; margin-top:3px; } .ap-ph figcaption b { display:block; } .ap-ph figcaption span, .ap-tx span { color:var(--doux); font-size:12px; display:block; }
+  .ap-tx { background:#fff; border-radius:8px; padding:8px 10px; margin:6px 0; white-space:normal; }
   .secT { margin:16px 4px 8px; color:var(--nuit); font-size:16px; border-bottom:2px solid var(--trait); padding-bottom:4px; }
   .secT span { display:block; font-size:13.5px; color:var(--doux); margin-top:2px; }
   .secT span b { color:var(--texte); }
@@ -148,7 +160,7 @@ setTimeout(function () {
 </script>
 <script>
 'use strict';
-const VERSION = '1.6.3';
+const VERSION = '1.7.0';
 const PROPRIETAIRE = 'Cbotta-5d7', DEPOT = 'rapport-essai-donnees', API = 'https://api.github.com';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -230,7 +242,7 @@ async function suivrePC() {
   suivrePC.enCours = true;
   let change; try {
     change = await lireConfig();
-    if (['rapport', 'categorie', 'section'].includes(vue.e) && await lireComplet(vue.id)) change = true;
+    if (['rapport', 'categorie', 'section', 'apercu'].includes(vue.e) && await lireComplet(vue.id)) change = true;
   } finally { suivrePC.enCours = false; }
   if (!change) return;
   const a = document.activeElement;
@@ -253,7 +265,7 @@ async function afficher() {
   if (!cle()) return ecranSansCle();
   if (!auteur()) return ecranNom();
   $('retour').classList.toggle('cache', vue.e === 'accueil');
-  const f = { accueil: ecranAccueil, choisir: ecranChoisir, nouveau: ecranNouveau, rapport: ecranRapport, categorie: ecranCategorie, section: ecranCategorie }[vue.e] || ecranAccueil;
+  const f = { accueil: ecranAccueil, choisir: ecranChoisir, nouveau: ecranNouveau, rapport: ecranRapport, categorie: ecranCategorie, section: ecranCategorie, apercu: ecranApercu }[vue.e] || ecranAccueil;
   await f();
   majBarre();
 }
@@ -406,7 +418,7 @@ async function ajouterElement(rapportId, catId, champs) {
 async function rapportAJour(id) {
   const r = await lire('rapports', id); if (!r) return null;
   const d = rapportsDistants().find(x => x.id === id);
-  if (d) for (const k of ['titre', 'dateEssai', 'matiere', 'codeSylob']) if (d[k] != null && d[k] !== '') r[k] = d[k];
+  if (d) for (const k of ['titre', 'dateEssai', 'matiere', 'codeSylob', 'redacteur']) if (d[k] != null && d[k] !== '') r[k] = d[k];
   return r;
 }
 // ce que ce téléphone a ajouté, tel que le PC l'a rangé : commentaire corrigé, photo supprimée ou déplacée
@@ -494,8 +506,10 @@ async function ecranRapport() {
     const n = nbDe(x => x === c.id);
     return `<button class="ligne" data-cat="${esc(c.id)}"><span class="t"><b>${esc(c.nom)}</b></span><span class="nb${n ? '' : ' zero'}">${n}</span><span class="chev">›</span></button>`;
   }).join('')}${nAutres ? `<button class="ligne" data-cat="__autre"><span class="t"><b>Autres</b><span>Catégorie supprimée sur le PC</span></span><span class="nb">${nAutres}</span><span class="chev">›</span></button>` : ''}</div>
+  <button class="gros" id="voirApercu"><span class="i">👁️</span><span>Aperçu du rapport<small>Tout le rapport, comme dans le PDF</small></span></button>
   <p style="font-size:13px;color:var(--doux);text-align:center">${vr ? 'Le rapport tel qu\'il est sur le PC, mis à jour en direct.' : 'Chargement du rapport du PC… (ce téléphone affiche pour l\'instant ses propres ajouts)'}</p>`;
   $('ecran').querySelectorAll('[data-cat]').forEach(b => b.onclick = () => aller({ e: 'categorie', id: r.id, cat: b.dataset.cat }));
+  $('voirApercu').onclick = () => aller({ e: 'apercu', id: r.id });
 }
 function categorie(id) { return categories().find(c => c.id === id) || { id, nom: 'Autres', question: '' }; }
 async function ecranCategorie() {
@@ -518,6 +532,38 @@ async function ecranCategorie() {
   });
   if (vue.cat !== '__autre') $('actionsSec').classList.remove('cache');
   if (els.length && !rafraichissement) window.scrollTo(0, document.body.scrollHeight);
+}
+// Aperçu : tout le rapport dans l'ordre du PDF (sans ce qui est masqué), en lecture
+async function ecranApercu() {
+  const r = await rapportAJour(vue.id); if (!r) return aller({ e: 'accueil' }, true);
+  titre('Aperçu', r.titre);
+  suivreRapport(r.id);
+  const vr = await vueReelle(r.id);
+  const ent = `<div class="ap-tete"><div class="ap-doc">RAPPORT D'ESSAI</div><div class="ap-titre">${esc(r.titre)}</div>
+    <div class="ap-champs">${[["Date de l'essai", fmtJour(r.dateEssai)], ['Rédacteur', r.redacteur], ['Matière', r.matiere], ['Code Sylob', r.codeSylob]].map(([l, v]) => `<div><span>${esc(l)}</span><b>${esc(v || '—')}</b></div>`).join('')}</div></div>`;
+  if (!vr) { $('ecran').innerHTML = ent + '<div class="vide">Chargement du rapport du PC…</div>'; return; }
+  const cats = categories().slice(), ids = new Set(cats.map(c => c.id));
+  if (vr.secs.some(s => !ids.has(s.categorie))) cats.push({ id: '__autre', nom: 'Autres', question: '' });
+  const items = vr.items.filter(i => !i.attente && !i.e.masque);
+  let h = '';
+  for (const c of cats) {
+    const secs = vr.secs.filter(s => !s.masque && (c.id === '__autre' ? !ids.has(s.categorie) : s.categorie === c.id));
+    let hc = '';
+    for (const s of secs) {
+      const l = items.filter(i => i.sec === s).sort((a, b) => cmpOrdre(a.e, b.e));
+      if (!l.length && !s.titre && !s.reponse) continue;
+      hc += `<div class="secT"><b>${esc(s.titre || 'Section')}</b>${s.reponse ? `<span>${c.question ? esc(c.question) + ' : ' : ''}<b>${esc(s.reponse)}</b></span>` : ''}</div>`;
+      hc += l.map(i => i.e.type === 'photo'
+        ? `<figure class="ap-ph"><img data-img="${esc(i.e.id)}" alt=""><figcaption>${i.e.texte ? `<b>${esc(i.e.texte)}</b>` : ''}<span>${esc(fmtDH(i.e.creeLe))}${i.e.auteur ? ' · ' + esc(i.e.auteur) : ''}</span></figcaption></figure>`
+        : `<div class="ap-tx"><span>${esc(fmtDH(i.e.creeLe))}${i.e.auteur ? ' · ' + esc(i.e.auteur) : ''}</span>${esc(i.e.texte).replace(/\n/g, '<br>')}</div>`).join('');
+    }
+    if (hc) h += `<div class="ap-cat">${esc(c.nom)}</div>` + hc;
+  }
+  $('ecran').innerHTML = ent + (h || '<div class="vide">Ce rapport ne contient encore rien.</div>') + '<div style="height:30px"></div>';
+  for (const i of items) if (i.e.type === 'photo') {
+    const im = $('ecran').querySelector(`[data-img="${i.e.id}"]`);
+    if (im) { srcPhoto(i.e, i.local).then(u => { if (u) im.src = u; }); im.onclick = () => { if (im.src) { $('plein').querySelector('img').src = im.src; $('plein').classList.add('ouvert'); } }; }
+  }
 }
 function ecranCategorieReel(vr, c, ids) {
   const dansCat = cat => vue.cat === '__autre' ? !ids.has(cat) : cat === c.id;
