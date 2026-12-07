@@ -172,7 +172,22 @@
   /* appareil photo intégré (Photos rapide) : pas d'écran « Valider / Retour » */
   #cam { position:fixed; inset:0; background:#000; z-index:40; display:none; flex-direction:column; }
   #cam.ouvert { display:flex; }
-  #cam video { flex:1; min-height:0; width:100%; object-fit:cover; background:#000; }
+  .cam-vue { position:relative; flex:1; min-height:0; overflow:hidden; touch-action:none; }
+  #cam video { width:100%; height:100%; object-fit:cover; background:#000; transform-origin:50% 50%; }
+  .cam-chrono { position:absolute; top:calc(14px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); background:#E2011A; color:#fff; font:800 16px Lato,sans-serif; padding:5px 12px; border-radius:8px; display:none; }
+  #cam.enreg .cam-chrono { display:block; }
+  .cam-zoom { position:absolute; left:0; right:0; bottom:14px; display:flex; justify-content:center; gap:10px; }
+  .cam-zoom button { width:44px; height:44px; border-radius:50%; border:0; background:rgba(0,0,0,.5); color:#fff; font:800 13px Lato,sans-serif; }
+  .cam-zoom button.actif { background:rgba(0,0,0,.75); color:#FFD34D; font-size:15px; }
+  .cam-modes { display:flex; justify-content:center; gap:26px; background:#000; padding:12px 0 2px; }
+  .cam-modes button { background:none; border:0; color:#bbb; font:800 14px Lato,sans-serif; letter-spacing:1px; padding:4px 2px; }
+  .cam-modes button.actif { color:#FFD34D; }
+  #cam.enreg .cam-modes { visibility:hidden; }
+  #cam.video .cam-declic { background:#E2011A; }
+  #cam.enreg .cam-declic { background:#fff; position:relative; }
+  #cam.enreg .cam-declic:after { content:''; position:absolute; left:50%; top:50%; width:26px; height:26px; margin:-13px 0 0 -13px; border-radius:5px; background:#E2011A; }
+  .apercu-vid { position:relative; }
+  .badge-vid { position:absolute; left:8px; top:8px; background:rgba(21,11,78,.88); color:#fff; font:800 13px Lato,sans-serif; padding:4px 9px; border-radius:7px; z-index:2; }
   #camFlash { position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; transition:opacity .15s; }
   .cam-bas { height:128px; padding-bottom:env(safe-area-inset-bottom); display:flex; align-items:center; justify-content:space-around; background:#000; }
   .cam-declic { width:78px; height:78px; border-radius:50%; background:#fff; border:6px solid rgba(255,255,255,.35); background-clip:padding-box; padding:0; }
@@ -212,7 +227,8 @@
 <div id="toast"></div>
 <div id="chargement"><div class="rond"></div><b id="chargementTexte">Préparation de la photo…</b></div>
 <div id="plein"><img alt=""></div>
-<div id="cam"><video id="camVideo" playsinline muted autoplay></video><div id="camFlash"></div>
+<div id="cam"><div class="cam-vue"><video id="camVideo" playsinline muted autoplay></video><div id="camFlash"></div><div class="cam-chrono" id="camChrono"></div><div class="cam-zoom" id="camZoom"></div></div>
+  <div class="cam-modes" id="camModes"><button type="button" data-mode="photo" class="actif">PHOTO</button><button type="button" data-mode="video">VIDÉO</button></div>
   <div class="cam-bas"><button class="cam-btn" id="camFermer" type="button">✕ Fermer</button><button class="cam-declic" id="camDeclic" type="button" aria-label="Prendre la photo"></button><span class="cam-btn" id="camNb"></span></div></div>
 
 <div id="retouche">
@@ -260,7 +276,7 @@ setTimeout(function () {
 </script>
 <script>
 'use strict';
-const VERSION = '1.18.0';
+const VERSION = '1.19.0';
 const PROPRIETAIRE = 'Cbotta-5d7', DEPOT = 'rapport-essai-donnees', API = 'https://api.github.com';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -994,32 +1010,36 @@ let photosPour = null; // 'categorie' | 'rapide'
 document.addEventListener('click', ev => {
   const b = ev.target.closest('[data-prendre]'); if (!b) return;
   photosPour = vue.e === 'accueil' ? 'rapide' : 'categorie';
+  if (b.dataset.prendre === 'photo' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) { CAM.mode = 'photo'; return camOuvrir().catch(() => { camArreter(); $('photo').click(); }); }
   $(b.dataset.prendre).click();
 });
-async function preparerPhotos(fichiers) {
+async function preparerPhotos(fichiers, video) {
   const l = [];
   for (const f of fichiers) {
     const photo = await reduire(f, 1600, 0.82), vignette = await reduire(photo, 500, 0.7);
     const d = f.lastModified && f.lastModified < Date.now() && photosPour !== 'camera' ? new Date(f.lastModified) : new Date();
     l.push({ photo, vignette, creeLe: d.toISOString() });
   }
+  if (video && l[0]) Object.assign(l[0], { video: video.blob, videoExt: video.ext, duree: video.duree });
   return l;
 }
 async function enregistrerPhotos(rapportId, catId, photos, texte) {
-  for (const p of photos) await ajouterElement(rapportId, catId, { type: 'photo', texte: texte || '', photo: p.photo, vignette: p.vignette, aPhoto: true, photoEnvoyee: false, creeLe: p.creeLe });
+  for (const p of photos) await ajouterElement(rapportId, catId, Object.assign({ type: 'photo', texte: texte || '', photo: p.photo, vignette: p.vignette, aPhoto: true, photoEnvoyee: false, creeLe: p.creeLe }, champsVideo(p)));
 }
-async function photosChoisies(ev) {
+const champsVideo = p => p && p.video ? { video: p.video, videoExt: p.videoExt || 'mp4', aVideo: true, videoEnvoyee: false, duree: p.duree || 0 } : {};
+const dureeTxt = s => Math.floor((s || 0) / 60) + ':' + String((s || 0) % 60).padStart(2, '0');
+async function photosChoisies(ev, video) {
   const fichiers = [...ev.target.files]; ev.target.value = ''; if (!fichiers.length) return;
-  if (photosPour === 'rafale') return rafalePhoto(fichiers);
+  if (photosPour === 'rafale') return rafalePhoto(fichiers, video);
   let photos;
   // ⚡ photo rapide : les questions s'affichent TOUT DE SUITE, la photo se prépare pendant ce temps
   if (photosPour === 'rapide') {
-    const pret = preparerPhotos(fichiers); pret.catch(() => {});
-    return photoRapide(fichiers.map(f => ({ apercu: f })), pret);
+    const pret = preparerPhotos(fichiers, video); pret.catch(() => {});
+    return photoRapide(fichiers.map((f, i) => ({ apercu: f, video: i === 0 && video ? video.blob : null, duree: video ? video.duree : 0 })), pret);
   }
   $('chargementTexte').textContent = fichiers.length > 1 ? 'Préparation de ' + fichiers.length + ' photos…' : 'Préparation de la photo…';
   $('chargement').classList.add('ouvert');
-  try { photos = await preparerPhotos(fichiers); } catch (e) { $('chargement').classList.remove('ouvert'); return alert('Photo non ajoutée : ' + e.message); }
+  try { photos = await preparerPhotos(fichiers, video); } catch (e) { $('chargement').classList.remove('ouvert'); return alert('Photo non ajoutée : ' + e.message); }
   $('chargement').classList.remove('ouvert');
   if (photosPour === 'rapide') return photoRapide(photos);
   if (vue.e !== 'categorie' && vue.e !== 'section') return;
@@ -1055,7 +1075,7 @@ async function ecranGalerie() {
   titre('Galerie des photos en attente', 'Photos rapides à ranger sur le PC');
   const l = await listeGalerie(); $('galNbTel').textContent = l.length || '';
   $('ecran').innerHTML = `<button class="b plein large" id="galRafale" style="margin-bottom:14px">📷 Photos rapide</button>`
-    + (l.length ? `<div class="gal-grille">${l.map(i => `<div class="gal-tel" data-galid="${esc(i.g.id)}"><img data-galimg="${esc(i.g.id)}" alt="">${i.recu ? '' : '<span class="etat">⏳ envoi…</span>'}
+    + (l.length ? `<div class="gal-grille">${l.map(i => `<div class="gal-tel" data-galid="${esc(i.g.id)}"><img data-galimg="${esc(i.g.id)}" alt="">${i.g.video || (i.lo && i.lo.aVideo) ? '<span class="badge-vid">🎬 Vidéo</span>' : ''}${i.recu ? '' : '<span class="etat">⏳ envoi…</span>'}
         <button class="sup" data-galsup="${esc(i.g.id)}" type="button" title="Supprimer"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 6h18'/><path d='M8 6V4h8v2'/><path d='M19 6l-1 14H6L5 6'/><path d='M10 11v6M14 11v6'/></svg></button>
         <div class="lg">${esc(i.g.texte || 'Sans légende')}</div><div class="mt">${esc([i.g.creeLe ? fmtDH(i.g.creeLe) : '', i.g.auteur].filter(Boolean).join(' · '))}</div></div>`).join('')}</div>`
       : '<div class="vide">La galerie est vide.<br>Prends des photos avec <b>Photos rapide</b> : tu les rangeras ensuite dans les rapports depuis le PC.</div>')
@@ -1078,60 +1098,145 @@ async function ecranGalerie() {
 const GAL_ID = '__galerie';
 let rafaleN = 0;
 function rafale(debut) {
-  if (debut) rafaleN = 0;
+  if (debut) { rafaleN = 0; CAM.mode = 'photo'; }
   photosPour = 'rafale';
   if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return $('photo').click();
   camOuvrir().catch(() => { camArreter(); $('photo').click(); }); // caméra refusée : appareil photo du téléphone
 }
-/* appareil photo DANS l'appli : un appui = une photo, la légende s'affiche aussitôt */
-const CAM = { flux: null, retourInterne: false, occupe: false };
+/* appareil photo DANS l'appli : un appui = une photo (ou une vidéo), la légende s'affiche aussitôt ; zoom (pincer ou 1× 2× 5×) */
+const CAM = { flux: null, audio: null, retourInterne: false, occupe: false, mode: 'photo', zoom: 1, zmin: 1, zmax: 1, materiel: false, enreg: null };
 async function camOuvrir() {
-  $('camNb').textContent = rafaleN ? rafaleN + ' photo' + (rafaleN > 1 ? 's' : '') : '';
+  $('camNb').textContent = photosPour === 'rafale' && rafaleN ? rafaleN + ' prise' + (rafaleN > 1 ? 's' : '') : '';
   $('cam').classList.add('ouvert');
   if (!(history.state && history.state.cam)) history.pushState({ cam: 1, vue }, '');
   if (!CAM.flux || !CAM.flux.active) {
-    CAM.flux = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 3264 }, height: { ideal: 2448 } } });
+    CAM.flux = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } } });
     $('camVideo').srcObject = CAM.flux;
+    const piste = CAM.flux.getVideoTracks()[0], cap = (piste.getCapabilities && piste.getCapabilities()) || {};
+    CAM.materiel = !!(cap.zoom && cap.zoom.max > cap.zoom.min);
+    CAM.zmin = CAM.materiel ? cap.zoom.min : 1; CAM.zmax = CAM.materiel ? Math.min(cap.zoom.max, 10) : 4;
+    camZoom(Math.max(CAM.zmin, 1));
   }
+  camMode(CAM.mode, true);
   try { await $('camVideo').play(); } catch (e) {}
 }
 function camCacher() { $('cam').classList.remove('ouvert'); if (history.state && history.state.cam) { CAM.retourInterne = true; history.back(); } }
-function camArreter() { $('cam').classList.remove('ouvert'); if (CAM.flux) CAM.flux.getTracks().forEach(p => p.stop()); CAM.flux = null; $('camVideo').srcObject = null; }
+function camArreter() {
+  if (CAM.enreg) { try { CAM.enreg.annule = true; CAM.enreg.rec.stop(); } catch (e) {} }
+  $('cam').classList.remove('ouvert', 'enreg');
+  for (const f of [CAM.flux, CAM.audio]) if (f) f.getTracks().forEach(p => p.stop());
+  CAM.flux = null; CAM.audio = null; $('camVideo').srcObject = null;
+}
+// zoom : celui de l'appareil s'il existe (vraie qualité), sinon zoom numérique (photo recadrée)
+function camZoom(z) {
+  z = Math.min(CAM.zmax, Math.max(CAM.zmin, Math.round(z * 10) / 10)); CAM.zoom = z;
+  const piste = CAM.flux && CAM.flux.getVideoTracks()[0];
+  if (CAM.materiel && piste) piste.applyConstraints({ advanced: [{ zoom: z }] }).catch(() => {});
+  $('camVideo').style.transform = CAM.materiel ? '' : `scale(${z})`;
+  const crans = (CAM.materiel ? [1, 2, 5] : [1, 2, 4]).filter(v => v <= CAM.zmax + 0.01 && v >= CAM.zmin - 0.01);
+  const proche = crans.reduce((p, v) => Math.abs(v - z) < Math.abs(p - z) ? v : p, crans[0] || 1);
+  const cache = !CAM.materiel && CAM.mode === 'video';
+  $('camZoom').innerHTML = cache ? '' : crans.map(v => `<button type="button" data-z="${v}" class="${v === proche ? 'actif' : ''}">${v === proche && Math.abs(z - v) > 0.05 ? String(z).replace('.', ',') : v}×</button>`).join('');
+}
+$('camZoom').addEventListener('click', e => { const b = e.target.closest('[data-z]'); if (b) camZoom(+b.dataset.z); });
+(() => { // pincer pour zoomer
+  let d0 = 0, z0 = 1;
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  const v = document.querySelector('.cam-vue');
+  v.addEventListener('touchstart', e => { if (e.touches.length === 2) { d0 = dist(e.touches); z0 = CAM.zoom; } }, { passive: true });
+  v.addEventListener('touchmove', e => { if (e.touches.length === 2 && d0) { e.preventDefault(); camZoom(z0 * dist(e.touches) / d0); } }, { passive: false });
+  v.addEventListener('touchend', e => { if (e.touches.length < 2) d0 = 0; });
+})();
+async function camMode(m, silence) {
+  if (CAM.enreg) return;
+  CAM.mode = m;
+  $('camModes').querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('actif', b.dataset.mode === m));
+  $('cam').classList.toggle('video', m === 'video');
+  $('camDeclic').setAttribute('aria-label', m === 'video' ? 'Démarrer la vidéo' : 'Prendre la photo');
+  if (m === 'video' && !CAM.materiel) camZoom(1); else camZoom(CAM.zoom);
+  if (m === 'video' && !CAM.audio) { try { CAM.audio = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { CAM.audio = null; if (!silence) toast('Micro non autorisé : vidéo sans son'); } }
+}
+$('camModes').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b) camMode(b.dataset.mode); });
+// image actuelle de la caméra (recadrée si zoom numérique)
+async function camImage(qualite) {
+  const v = $('camVideo'), z = CAM.materiel ? 1 : CAM.zoom;
+  const sw = v.videoWidth / z, sh = v.videoHeight / z;
+  const c = document.createElement('canvas'); c.width = Math.round(sw); c.height = Math.round(sh);
+  c.getContext('2d').drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, 0, 0, c.width, c.height);
+  return await new Promise((ok, ko) => c.toBlob(x => x ? ok(x) : ko(new Error('image vide')), 'image/jpeg', qualite || 0.92));
+}
 async function camDeclic() {
+  if (CAM.mode === 'video') return camVideoBouton();
   const v = $('camVideo'); if (CAM.occupe || !v.videoWidth) return; CAM.occupe = true;
   const fl = $('camFlash'); fl.style.opacity = '.85'; setTimeout(() => fl.style.opacity = '0', 110);
   try {
-    const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
-    c.getContext('2d').drawImage(v, 0, 0);
-    const b = await new Promise((ok, ko) => c.toBlob(x => x ? ok(x) : ko(new Error('image vide')), 'image/jpeg', 0.92));
-    camCacher();
-    await rafalePhoto([new File([b], 'photo.jpg', { type: 'image/jpeg', lastModified: Date.now() })]);
+    const b = await camImage();
+    await camResultat(new File([b], 'photo.jpg', { type: 'image/jpeg', lastModified: Date.now() }), null);
   } catch (e) { alert('Photo non prise : ' + e.message); }
   finally { CAM.occupe = false; }
 }
+function typeVideo() {
+  for (const t of ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm'])
+    if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) return t;
+  return '';
+}
+const VIDEO_MAX_S = 600; // 10 minutes au plus (≈ 190 Mo)
+async function camVideoBouton() {
+  if (CAM.enreg) { CAM.enreg.rec.stop(); return; }
+  const v = $('camVideo'); if (CAM.occupe || !v.videoWidth) return;
+  if (!window.MediaRecorder) return alert('Ce téléphone ne sait pas filmer depuis l\'appli.');
+  CAM.occupe = true;
+  try {
+    const poster = await camImage(0.88);
+    const pistes = [...CAM.flux.getVideoTracks(), ...(CAM.audio ? CAM.audio.getAudioTracks() : [])];
+    const type = typeVideo();
+    const rec = new MediaRecorder(new MediaStream(pistes), Object.assign({ videoBitsPerSecond: 2500000, audioBitsPerSecond: 96000 }, type ? { mimeType: type } : {}));
+    const morceaux = [], e = { rec, debut: Date.now(), poster, annule: false };
+    rec.ondataavailable = ev => { if (ev.data && ev.data.size) morceaux.push(ev.data); };
+    rec.onstop = async () => {
+      clearInterval(e.minuteur); CAM.enreg = null; $('cam').classList.remove('enreg');
+      if (e.annule || !morceaux.length) return;
+      const mt = (rec.mimeType || type || 'video/webm').split(';')[0];
+      const blob = new Blob(morceaux, { type: mt }), duree = Math.round((Date.now() - e.debut) / 1000);
+      try { await camResultat(new File([poster], 'apercu.jpg', { type: 'image/jpeg', lastModified: Date.now() }), { blob, ext: /mp4/.test(mt) ? 'mp4' : 'webm', duree }); }
+      catch (err) { alert('Vidéo non ajoutée : ' + err.message); }
+    };
+    rec.start(1000); CAM.enreg = e; $('cam').classList.add('enreg');
+    const chrono = () => { const s = Math.round((Date.now() - e.debut) / 1000); $('camChrono').textContent = '● ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); if (s >= VIDEO_MAX_S) rec.stop(); };
+    chrono(); e.minuteur = setInterval(chrono, 500);
+  } catch (err) { alert('Vidéo impossible : ' + err.message); }
+  finally { CAM.occupe = false; }
+}
+// photo ou vidéo prise : même suite qu'une photo de l'appareil du téléphone
+async function camResultat(fichier, video) {
+  if (photosPour === 'rafale') { camCacher(); return rafalePhoto([fichier], video); }
+  camCacher(); camArreter();
+  return photosChoisies({ target: { files: [fichier], value: '' } }, video);
+}
 $('camDeclic').onclick = camDeclic;
-$('camFermer').onclick = () => { camCacher(); camArreter(); if (rafaleN) { if (vue.e === 'galerie') afficher(); majNbGalerie(); } };
+$('camFermer').onclick = () => { camCacher(); camArreter(); if (photosPour === 'rafale' && rafaleN) { if (vue.e === 'galerie') afficher(); majNbGalerie(); } };
 document.addEventListener('visibilitychange', () => { if (document.hidden && CAM.flux) { camCacher(); camArreter(); } });
 async function assurerGalerie() { if (!(await lire('rapports', GAL_ID))) await ecrire('rapports', { id: GAL_ID, titre: 'GALERIE', galerie: true, creeLe: new Date().toISOString() }); }
-async function rafalePhoto(fichiers) {
+async function rafalePhoto(fichiers, video) {
   $('chargementTexte').textContent = 'Préparation de la photo…'; $('chargement').classList.add('ouvert');
   let photos;
-  try { photos = await preparerPhotos(fichiers); } catch (e) { $('chargement').classList.remove('ouvert'); return alert('Photo non ajoutée : ' + e.message); }
+  try { photos = await preparerPhotos(fichiers, video); } catch (e) { $('chargement').classList.remove('ouvert'); return alert('Photo non ajoutée : ' + e.message); }
   $('chargement').classList.remove('ouvert');
   await assurerGalerie();
   let x = null;
   for (const p of photos) {
-    x = { id: uid(), rapportId: GAL_ID, sectionId: GAL_ID, type: 'photo', texte: '', photo: p.photo, vignette: p.vignette, aPhoto: true, photoEnvoyee: false, creeLe: p.creeLe, auteur: auteur() };
+    x = Object.assign({ id: uid(), rapportId: GAL_ID, sectionId: GAL_ID, type: 'photo', texte: '', photo: p.photo, vignette: p.vignette, aPhoto: true, photoEnvoyee: false, creeLe: p.creeLe, auteur: auteur() }, champsVideo(p));
     modifie(x); await ecrire('elements', x); rafaleN++;
   }
   feuilleRafale(x);
 }
 function feuilleRafale(x) {
-  ouvrir(`<h2>📷 Photos rapide<small style="display:block;font-size:13px;color:var(--doux);font-weight:600;margin-top:3px">${rafaleN} photo${rafaleN > 1 ? 's' : ''} pour la galerie du PC</small></h2>
+  ouvrir(`<h2>📷 Photos rapide<small style="display:block;font-size:13px;color:var(--doux);font-weight:600;margin-top:3px">${rafaleN} ajout${rafaleN > 1 ? 's' : ''} pour la galerie du PC</small></h2>
     <div class="ph-boite"><img class="apercu" id="fApercu" alt=""><button class="ph-retouche" id="fRetouche" type="button"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 2v14a2 2 0 0 0 2 2h14'/><path d='M18 22V8a2 2 0 0 0-2-2H2'/></svg>Modifier la photo</button></div>
     <label class="ch"><textarea id="fTexte" placeholder="Légende (facultatif)"></textarea></label>
     <div class="duo"><button class="b" id="fFini">✓ Terminer</button><button class="b plein" id="fSuite" style="flex:2">📷 Photo suivante</button></div>`);
   $('fApercu').src = URL.createObjectURL(x.vignette);
+  marquerVideo(x);
   setTimeout(() => { try { $('fTexte').focus(); } catch (e) {} }, 50);
   $('fRetouche').onclick = async () => {
     try {
@@ -1151,11 +1256,18 @@ function feuilleRafale(x) {
   $('fSuite').onclick = async () => { rafale(false); await legende(); fermer(); }; // l'appareil photo s'ouvre tout de suite (geste de l'utilisateur)
   $('fFini').onclick = async () => { await legende(); fermer(); camArreter(); if (vue.e === 'galerie') afficher(); majNbGalerie(); toast('✓ ' + rafaleN + ' photo' + (rafaleN > 1 ? 's' : '') + ' envoyée' + (rafaleN > 1 ? 's' : '') + ' dans la galerie du PC'); };
 }
+// vidéo : pas de « Modifier la photo », un badge 🎬 sur l'aperçu
+function marquerVideo(p) {
+  if (!p || !p.video) return;
+  const r = $('fRetouche'); if (r) r.remove();
+  const bo = $('fApercu') && $('fApercu').parentNode; if (bo && !bo.querySelector('.badge-vid')) { bo.classList.add('apercu-vid'); bo.insertAdjacentHTML('afterbegin', `<span class="badge-vid">🎬 Vidéo · ${dureeTxt(p.duree)}</span>`); }
+}
 function feuilleCommentaire(photos, valider, titreF, retoucher) {
   ouvrir(`<h2>${esc(titreF)}</h2><div class="ph-boite"><img class="apercu" id="fApercu" alt=""><button class="ph-retouche" id="fRetouche" type="button"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 2v14a2 2 0 0 0 2 2h14'/><path d='M18 22V8a2 2 0 0 0-2-2H2'/></svg>Modifier la photo</button></div>
     <label class="ch"><textarea id="fTexte" placeholder="Commentaire (facultatif)"></textarea></label>
     <div class="duo"><button class="b" id="fPasser">Sans commentaire</button><button class="b plein" id="fOk">OK</button></div>`);
   $('fApercu').src = URL.createObjectURL(photos[0].vignette);
+  marquerVideo(photos[0]);
   $('fRetouche').onclick = async () => {
     try {
       const b = await retoucherPhoto(photos[0].photo); if (!b) return;
@@ -1299,6 +1411,7 @@ async function photoRapide(photos, pret) {
   let urlApercu = sansPhoto ? null : URL.createObjectURL(photos[0].vignette || photos[0].apercu);
   const montrer = () => {
     if (urlApercu && $('fApercu')) $('fApercu').src = urlApercu;
+    if (photos[0] && photos[0].video) marquerVideo(photos[0]);
     if ($('fRetouche')) $('fRetouche').onclick = async () => {
       try {
         const l = pret ? await pret : photos, p = l[0];
@@ -1424,7 +1537,8 @@ async function deposer(chemin, octets, message) {
     throw new Error(r.status === 401 ? 'clé refusée : rescanne le QR code du PC' : `GitHub ${r.status} ${m}`);
   }
 }
-const sansLocal = x => { const o = Object.assign({}, x); for (const k of ['photo', 'vignette', 'aEnvoyer', 'photoEnvoyee', 'aPhoto', 'rapportId', 'utiliseLe', 'local', 'cache', 'nbSec']) delete o[k]; return o; };
+const sansLocal = x => { const o = Object.assign({}, x); for (const k of ['photo', 'vignette', 'aEnvoyer', 'photoEnvoyee', 'aPhoto', 'rapportId', 'utiliseLe', 'local', 'cache', 'nbSec', 'video', 'videoEnvoyee', 'videoPartsOk', 'aVideo', 'videoExt']) delete o[k]; return o; };
+const MORCEAU_VIDEO = 8 * 1024 * 1024;
 async function transferer() {
   if (enCours) return;
   if (!navigator.onLine) { localStorage.setItem('re_attente', '1'); return majBarre('📴 Pas de réseau : envoi automatique au retour du réseau', true); }
@@ -1442,15 +1556,28 @@ async function transferer() {
         await deposer(`boite/photos/${x.id}.jpg`, new Uint8Array(await x.photo.arrayBuffer()), 'Photo ' + x.id);
         x.photoEnvoyee = true; await ecrire('elements', x);
       }
+      // 1 bis. les vidéos, en morceaux (un envoi coupé reprend au morceau suivant)
+      for (const x of els) if (x.aVideo && !x.videoEnvoyee && !x.deleted && x.video) {
+        const n = Math.max(1, Math.ceil(x.video.size / MORCEAU_VIDEO));
+        for (let i = x.videoPartsOk || 0; i < n; i++) {
+          $('etatEnvoi').textContent = `Vidéo : ${Math.round(100 * i / n)} %…`;
+          const m = new Uint8Array(await x.video.slice(i * MORCEAU_VIDEO, (i + 1) * MORCEAU_VIDEO).arrayBuffer());
+          await deposer(`boite/videos/${x.id}/${i + 1}.part`, m, `Vidéo ${x.id} ${i + 1}/${n}`);
+          x.videoPartsOk = i + 1; x.videoParts = n;
+          const a = await lire('elements', x.id); if (a) { a.videoPartsOk = i + 1; a.videoParts = n; await ecrire('elements', a); }
+        }
+        x.videoParts = n; x.videoEnvoyee = true;
+        const a = await lire('elements', x.id); if (a) { a.videoParts = n; a.videoEnvoyee = true; await ecrire('elements', a); }
+      }
       // 2. puis le lot (sa présence = envoi complet)
       const lot = { format: 1, appareil, auteur: auteur(), envoyeLe: new Date().toISOString(),
         rapport: { id: r.id, titre: r.titre, dateEssai: r.dateEssai, matiere: r.matiere, codeSylob: r.codeSylob, creeLe: r.creeLe, redacteur: r.redacteur || auteur() },
-        sections: secs.map(sansLocal), elements: els.map(x => Object.assign(sansLocal(x), { photo: x.aPhoto ? x.id + '.jpg' : null })) };
+        sections: secs.map(sansLocal), elements: els.map(x => Object.assign(sansLocal(x), { photo: x.aPhoto ? x.id + '.jpg' : null }, x.aVideo ? { video: x.id + '.' + (x.videoExt || 'mp4'), videoParts: x.videoParts || 0 } : {})) };
       const nom = new Date().toISOString().replace(/[-:]/g, '').replace(/\..+/, '') + '_' + appareil + '_' + Math.random().toString(36).slice(2, 7);
       await deposer(`boite/lots/${nom}.json`, new TextEncoder().encode(JSON.stringify(lot)), 'Envoi ' + nom);
       // 3. marqués « envoyés » (sauf s'ils ont été modifiés pendant l'envoi) ; la grande photo est libérée, la vignette reste
       for (const x of secs) { const a = await lire('sections', x.id); if (a && a.modifiedAt === x.modifiedAt) { a.aEnvoyer = false; await ecrire('sections', a); } }
-      for (const x of els) { const a = await lire('elements', x.id); if (a && a.modifiedAt === x.modifiedAt) { a.aEnvoyer = false; a.envoyeA = Date.now(); if (a.photoEnvoyee) a.photo = null; await ecrire('elements', a); } }
+      for (const x of els) { const a = await lire('elements', x.id); if (a && a.modifiedAt === x.modifiedAt) { a.aEnvoyer = false; a.envoyeA = Date.now(); if (a.photoEnvoyee) a.photo = null; if (a.videoEnvoyee) a.video = null; await ecrire('elements', a); } }
       r.aEnvoyer = false; r.envoyeLe = Date.now(); await ecrire('rapports', r);
     }
     enCours = false; await majBarre('✅ Envoyé au PC à ' + fmtH(new Date().toISOString()));
