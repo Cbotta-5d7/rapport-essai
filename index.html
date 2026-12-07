@@ -238,7 +238,7 @@ setTimeout(function () {
 </script>
 <script>
 'use strict';
-const VERSION = '1.16.0';
+const VERSION = '1.16.1';
 const PROPRIETAIRE = 'Cbotta-5d7', DEPOT = 'rapport-essai-donnees', API = 'https://api.github.com';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -379,7 +379,8 @@ let invitInstall = null;
 window.addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); invitInstall = ev; if (typeof vue !== 'undefined' && vue && vue.e === 'accueil' && !document.getElementById('installGo')) try { afficher(); } catch (_) {} });
 window.addEventListener('appinstalled', () => { invitInstall = null; localStorage.setItem('re_installCache', '1'); const b = document.getElementById('installer'); if (b) b.remove(); });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-function bandeauInstall() {
+function bandeauInstall() { return ''; } // plus de bandeau « installer » (demande de l'utilisateur)
+function ancienBandeauInstall() {
   const installe = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   if (installe) return '';
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
