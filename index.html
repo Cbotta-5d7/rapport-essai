@@ -179,7 +179,7 @@ setTimeout(function () {
 </script>
 <script>
 'use strict';
-const VERSION = '1.12.1';
+const VERSION = '1.12.2';
 const PROPRIETAIRE = 'Cbotta-5d7', DEPOT = 'rapport-essai-donnees', API = 'https://api.github.com';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -604,7 +604,9 @@ function cssPagesA4(couleur, styles) {
   figure { margin:0; text-align:center; }
   figure img { max-width:100%; display:block; margin:0 auto; border:.4pt solid #d6d3e4; }
   figcaption { font-size:8pt; margin-top:1mm; } figcaption b { display:block; font-size:9pt; color:#24213d; } figcaption span { color:#77758e; }
-  .t { margin:0 0 2.5mm; } .t p { margin:0; line-height:1.45; } .mt { font-size:8pt; color:#77758e; margin-bottom:.6mm; }` + cssStylesEntete(styles);
+  .t { margin:0 0 2.5mm; } .t p { margin:0; line-height:1.45; } .mt { font-size:8pt; color:#77758e; margin-bottom:.6mm; }
+  .qr { background:#f4f3f9; border-left:1mm solid ${coul}; padding:2mm 3mm; border-radius:0 1.5mm 1.5mm 0; }
+  .qr p { margin:0; } .qr b { color:${coul}; }` + cssStylesEntete(styles);
 }
 function enteteA4(p) {
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -622,9 +624,12 @@ function blocsA4(p) {
   const n = Math.min(3, Math.max(1, +p.parLigne || 2)), hImg = { 1: 125, 2: 82, 3: 56 }[n];
   const b = [];
   for (const c of p.cats || []) {
-    const plein = (c.secs || []).some(s => (s.els && s.els.length) || s.titre || s.reponse);
+    const plein = !!c.reponse || (c.secs || []).some(s => (s.els && s.els.length) || s.titre || s.reponse);
     if (!plein && !c.vide) continue; // c.vide : catégorie vide montrée quand même (vue de travail seulement)
     b.push({ html: `<h2 class="cat" ${c.attrs || ''}>${esc(c.nom)}${c.dans || ''}</h2>`, lie: true });
+    // question posée (réglages) : réponse intégrée sous le titre de la catégorie, sans date ni auteur
+    if (c.qr) b.push({ html: c.qr, lie: true });
+    else if (c.question && c.reponse) b.push({ html: `<div class="t qr"><p><b>${esc(c.question)} :</b> ${esc(c.reponse).replace(/\n/g, '<br>')}</p></div>`, lie: true });
     if (!plein) { b.push({ html: c.vide }); continue; }
     // toutes les photos de la catégorie se suivent (plus de coupure par section)
     let photos = [];
@@ -709,10 +714,10 @@ async function pagesA4(r, vr, ecranAttendu) {
   const p = {
     titre: r.titre, titreDoc: en.titreDoc, couleur: en.couleur, slogan: en.slogan, logo: LOGO, parLigne: mp.photosParLigne, styles: en,
     champs: [['dateEssai', "Date de l'essai", fmtJour(r.dateEssai)], ['redacteur', 'Rédacteur', r.redacteur], ['matiere', 'Matière', r.matiere], ['codeSylob', 'Code Sylob', r.codeSylob]].filter(c => en[c[0]] !== false).map(c => [c[1], c[2]]),
-    cats: cats.map(c => ({ nom: c.nom, secs: vr.secs.filter(s => !s.masque && (c.id === '__autre' ? !ids.has(s.categorie) : s.categorie === c.id)).map(s => ({
-      titre: s.titre, question: c.question, reponse: s.reponse, meta: meta(s),
+    cats: cats.map(c => { const ss = vr.secs.filter(s => !s.masque && (c.id === '__autre' ? !ids.has(s.categorie) : s.categorie === c.id)); return { nom: c.nom, question: c.question, reponse: ss.map(s => s.reponse).filter(Boolean).join('\n'), secs: ss.map(s => ({
+      titre: s.titre, meta: meta(s),
       els: items.filter(i => i.sec === s).sort((a, b) => cmpOrdre(a.e, b.e)).map(i => ({ type: i.e.type, texte: i.e.texte, meta: meta(i.e), src: srcs.get(i.e.id) || '' }))
-    })).filter(s => s.els.length || s.titre || s.reponse) }))
+    })).filter(s => s.els.length || s.titre) }; })
   };
   if (!zone.firstChild) zone.innerHTML = '<div class="vide">Mise en pages A4…</div>';
   const pg = await mettreEnPages(p);
