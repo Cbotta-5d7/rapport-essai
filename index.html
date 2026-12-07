@@ -117,7 +117,14 @@
 
 <script>
 'use strict';
-const VERSION = '1.6.0';
+// jamais de page blanche : toute erreur est affichée, avec un bouton pour recharger
+function erreurVisible(t) {
+  const e = document.getElementById('ecran'); if (!e) return;
+  e.innerHTML = `<div class="alerte"><b>Problème :</b> ${String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}<br><button class="b plein" onclick="location.reload()">↻ Recharger</button></div>`;
+}
+window.addEventListener('error', ev => { if (!document.getElementById('ecran').innerHTML.trim()) erreurVisible((ev.message || 'erreur') + (ev.lineno ? ' (ligne ' + ev.lineno + ')' : '')); });
+window.addEventListener('unhandledrejection', ev => { if (!document.getElementById('ecran').innerHTML.trim()) erreurVisible(ev.reason && ev.reason.message || String(ev.reason)); });
+const VERSION = '1.6.1';
 const PROPRIETAIRE = 'Cbotta-5d7', DEPOT = 'rapport-essai-donnees', API = 'https://api.github.com';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -150,7 +157,10 @@ function ouvrirBase() {
   return new Promise((ok, ko) => {
     const r = indexedDB.open('rapport-essai', 2);
     r.onupgradeneeded = () => { for (const n of ['rapports', 'sections', 'elements', 'vignettes']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: 'id' }); };
-    r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error);
+    // une ancienne version encore ouverte (autre onglet, appli en arrière-plan) bloque la mise à jour
+    r.onblocked = () => erreurVisible('Une ancienne version de l\'appli est encore ouverte (autre onglet de Chrome ou appli en arrière-plan). Ferme-la complètement, puis rouvre l\'appli.');
+    r.onsuccess = () => { const b = r.result; b.onversionchange = () => { b.close(); location.reload(); }; ok(b); };
+    r.onerror = () => ko(r.error);
   });
 }
 function lireTout(store) { return new Promise((ok, ko) => { const q = db.transaction(store).objectStore(store).getAll(); q.onsuccess = () => ok(q.result); q.onerror = () => ko(q.error); }); }
@@ -769,9 +779,9 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { ma
 /* ---------------------------------------------------------------- démarrage */
 (async () => {
   try { db = await ouvrirBase(); } catch (e) { $('ecran').innerHTML = `<div class="alerte">Mémoire du téléphone indisponible : ${esc(e.message)}</div>`; return; }
-  try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (_) {}
+  try { if (navigator.storage && navigator.storage.persist) await Promise.race([navigator.storage.persist(), attendre(1500)]); } catch (_) {}
   history.replaceState(vue, '');
-  await afficher();
+  try { await afficher(); } catch (e) { erreurVisible(e.message || e); }
   await lireConfig();
   if (vue.e === 'accueil' || vue.e === 'rapport') afficher();
   envoiAuto(1000); // ce qui restait à envoyer part tout seul à l'ouverture
