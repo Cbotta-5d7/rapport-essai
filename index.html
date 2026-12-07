@@ -135,6 +135,9 @@
   .rt-bas button span { white-space:nowrap; }
   .rt-bas button em { font-style:normal; color:#ff6b7a; font-weight:800; }
   .ph-boite { position:relative; }
+  .el { position:relative; }
+  .ph-mod { position:absolute; right:10px; top:10px; border:0; border-radius:20px; background:rgba(21,11,78,.85); color:#fff; font:800 13px Lato, 'Segoe UI', Arial; padding:8px 12px; display:flex; align-items:center; gap:6px; box-shadow:0 2px 10px rgba(0,0,0,.3); }
+  .ph-mod svg { width:16px; height:16px; }
   .ph-retouche { position:absolute; right:10px; bottom:24px; border:0; border-radius:22px; background:rgba(21,11,78,.88); color:#fff; font:800 14px Lato, 'Segoe UI', Arial; padding:10px 14px; display:flex; align-items:center; gap:7px; box-shadow:0 3px 12px rgba(0,0,0,.3); }
   .ph-retouche svg { width:18px; height:18px; }  #installer.inst-btn img { width:46px; height:46px; flex:none; }
   #installer.inst-btn span { flex:1; font-size:13.5px; color:var(--doux); line-height:1.35; } #installer.inst-btn b { color:var(--nuit); font-size:15px; }
@@ -216,7 +219,7 @@ setTimeout(function () {
 </script>
 <script>
 'use strict';
-const VERSION = '1.13.2';
+const VERSION = '1.14.0';
 const PROPRIETAIRE = 'Cbotta-5d7', DEPOT = 'rapport-essai-donnees', API = 'https://api.github.com';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -314,7 +317,11 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) suiv
 /* ---------------------------------------------------------------- navigation (le bouton retour du téléphone fonctionne) */
 let vue = { e: 'accueil' };
 function aller(v, remplacer) { vue = v; if (remplacer) history.replaceState(v, ''); else history.pushState(v, ''); afficher(); window.scrollTo(0, 0); }
-window.addEventListener('popstate', ev => { if ($('fond').classList.contains('ouvert')) { fermer(); } vue = ev.state || { e: 'accueil' }; afficher(); });
+window.addEventListener('popstate', ev => {
+  // retouche photo : le retour ne concerne qu'elle (la fenêtre du commentaire reste ouverte)
+  if (RT.sansRetour) { RT.sansRetour = false; return; }
+  if ($('retouche').classList.contains('ouvert')) { $('retouche').classList.remove('ouvert'); if (RT.fini) { const f = RT.fini; RT.fini = null; f(null); } return; }
+  if ($('fond').classList.contains('ouvert')) { fermer(); } vue = ev.state || { e: 'accueil' }; afficher(); });
 $('retour').onclick = () => history.back();
 $('reglages').onclick = () => feuilleReglages();
 
@@ -588,13 +595,14 @@ async function ecranCategorie() {
   const vr = await vueReelle(r.id);
   if (vr) return ecranCategorieReel(vr, c, ids);
   const els = (await elementsVus(r.id)).filter(v => vue.cat === '__autre' ? !ids.has(v.cat) : v.cat === c.id).map(v => v.x).sort((a, b) => a.creeLe.localeCompare(b.creeLe));
-  $('ecran').innerHTML = (els.length ? els.map(x => `<div class="el" data-el="${esc(x.id)}">${x.type === 'photo' ? `<img data-img="${esc(x.id)}" alt="">` : ''}
+  $('ecran').innerHTML = (els.length ? els.map(x => `<div class="el" data-el="${esc(x.id)}">${x.type === 'photo' ? `<img data-img="${esc(x.id)}" alt=""><button class="ph-mod" data-mod="1" type="button"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 2v14a2 2 0 0 0 2 2h14'/><path d='M18 22V8a2 2 0 0 0-2-2H2'/></svg>Modifier</button>` : ''}
       <div class="m">🕒 ${esc(fmtDH(x.creeLe))}<span class="etat">${x.aEnvoyer ? '⏳' : '✅'}</span></div>
       <div class="tx${x.texte ? '' : ' vide2'}">${x.texte ? esc(x.texte) : (x.type === 'photo' ? 'Touche pour ajouter un commentaire' : '')}</div></div>`).join('')
       : '<div class="vide">Ajoute une photo ou un commentaire avec les boutons ci-dessous.</div>') + '<div style="height:70px"></div>';
-  for (const x of els) if (x.type === 'photo') { const im = $('ecran').querySelector(`[data-img="${x.id}"]`); const b = x.photo || x.vignette; if (im && b) im.src = URL.createObjectURL(b); }
+  for (const x of els) if (x.type === 'photo') { const im = $('ecran').querySelector(`[data-img="${x.id}"]`); const b = x.photo || x.vignette; if (im && b) im.src = APERCU_RT.get(x.id) || URL.createObjectURL(b); }
   $('ecran').querySelectorAll('[data-el]').forEach(d => d.onclick = ev => {
     const x = els.find(e => e.id === d.dataset.el);
+    if (ev.target.closest('[data-mod]')) return modifierPhotoExistante(x, x, d.querySelector('img'));
     if (ev.target.tagName === 'IMG' && (x.photo || x.vignette)) { $('plein').querySelector('img').src = ev.target.src; $('plein').classList.add('ouvert'); return; }
     feuilleElement(x);
   });
@@ -831,7 +839,7 @@ async function pagesA4(r, vr, ecranAttendu) {
   const items = vr.items.filter(i => dansCat(i.cat));
   const carte = i => {
     const e = i.e;
-    return `<div class="el${e.masque ? ' masque' : ''}" data-el="${esc(e.id)}">${e.type === 'photo' ? `<img data-img="${esc(e.id)}" alt="">` : ''}
+    return `<div class="el${e.masque ? ' masque' : ''}" data-el="${esc(e.id)}">${e.type === 'photo' ? `<img data-img="${esc(e.id)}" alt=""><button class="ph-mod" data-mod="1" type="button"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 2v14a2 2 0 0 0 2 2h14'/><path d='M18 22V8a2 2 0 0 0-2-2H2'/></svg>Modifier</button>` : ''}
       <div class="m">🕒 ${esc(fmtDH(e.creeLe))}${e.auteur ? ' · ' + esc(e.auteur) : ''}<span class="etat">${i.attente || (i.local && i.local.aEnvoyer) ? '⏳ envoi…' : e.masque ? '🚫 pas dans le PDF' : ''}</span></div>
       <div class="tx${e.texte ? '' : ' vide2'}">${e.texte ? esc(e.texte) : (e.type === 'photo' && i.local ? 'Touche pour ajouter un commentaire' : '')}</div></div>`;
   };
@@ -849,10 +857,11 @@ async function pagesA4(r, vr, ecranAttendu) {
   $('ecran').innerHTML = (h || '<div class="vide">Rien dans cette catégorie. Ajoute une photo ou un commentaire avec les boutons ci-dessous.</div>') + '<div style="height:70px"></div>';
   for (const i of items) if (i.e.type === 'photo') {
     const im = $('ecran').querySelector(`[data-img="${i.e.id}"]`);
-    if (im) srcPhoto(i.e, i.local).then(u => { if (u) im.src = u; });
+    if (im) { if (APERCU_RT.get(i.e.id)) im.src = APERCU_RT.get(i.e.id); else srcPhoto(i.e, i.local).then(u => { if (u && !APERCU_RT.get(i.e.id)) im.src = u; }); }
   }
   $('ecran').querySelectorAll('[data-el]').forEach(d => d.onclick = ev => {
     const i = items.find(x => x.e.id === d.dataset.el); if (!i) return;
+    if (ev.target.closest('[data-mod]')) return modifierPhotoExistante(i.e, i.local, d.querySelector('img'));
     if (ev.target.tagName === 'IMG' && ev.target.src) { $('plein').querySelector('img').src = ev.target.src; $('plein').classList.add('ouvert'); return; }
     if (i.local) feuilleElement(i.local); // ses propres ajouts : commentaire modifiable
   });
@@ -977,7 +986,7 @@ function feuilleCommentaire(photos, valider, titreF, retoucher) {
 }
 
 /* ---------- retouche photo : rogner (coins / côtés), tourner, retourner, taille ---------- */
-const RT = { base: null, crop: null, echelle: 1, ratio: null, vue: null, gl: null, src: null };
+const RT = { fini: null, sansRetour: false, base: null, crop: null, echelle: 1, ratio: null, vue: null, gl: null, src: null };
 const RT_FORMATS = [[null, 'libre'], [1, '1:1'], [4 / 3, '4:3'], [3 / 4, '3:4'], [16 / 9, '16:9']];
 const RT_TAILLES = [1, 0.75, 0.5, 0.35];
 async function rtImage(blob) {
@@ -988,18 +997,19 @@ function rtToile(img) { const c = document.createElement('canvas'); c.width = im
 function retoucherPhoto(blob) {
   return new Promise(async (fini, echec) => {
     let img; try { img = await rtImage(blob); } catch (e) { return echec(e); }
-    RT.src = rtToile(img); RT.base = RT.src; RT.crop = { x: 0, y: 0, w: RT.base.width, h: RT.base.height }; RT.echelle = 1; RT.ratio = null; RT.fmt = 0; RT.tai = 0;
+    RT.ops = []; RT.resultat = null; RT.src = rtToile(img); RT.base = RT.src; RT.crop = { x: 0, y: 0, w: RT.base.width, h: RT.base.height }; RT.echelle = 1; RT.ratio = null; RT.fmt = 0; RT.tai = 0;
     $('rtFmtV').textContent = 'libre'; $('rtTaiV').textContent = '100 %';
     $('retouche').classList.add('ouvert'); history.pushState({ retouche: 1 }, '');
     requestAnimationFrame(rtDessiner);
-    const fermerR = v => { $('retouche').classList.remove('ouvert'); window.removeEventListener('popstate', retour); fini(v); };
-    const retour = () => fermerR(null);
-    window.addEventListener('popstate', retour);
-    $('rtAnnuler').onclick = () => history.back();
+    RT.fini = fini;
+    const fermerR = v => { $('retouche').classList.remove('ouvert'); RT.fini = null; RT.sansRetour = true; history.back(); fini(v); };
+    $('rtAnnuler').onclick = () => fermerR(null);
     $('rtOk').onclick = () => {
+      RT.resultat = { ops: RT.ops.slice(), crop: { x: RT.crop.x / RT.base.width, y: RT.crop.y / RT.base.height, w: RT.crop.w / RT.base.width, h: RT.crop.h / RT.base.height }, echelle: RT.echelle };
       const c = RT.crop, w = Math.max(1, Math.round(c.w * RT.echelle)), h = Math.max(1, Math.round(c.h * RT.echelle)), o = document.createElement('canvas');
       o.width = w; o.height = h; const g = o.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(RT.base, c.x, c.y, c.w, c.h, 0, 0, w, h);
-      o.toBlob(b => { window.removeEventListener('popstate', retour); $('retouche').classList.remove('ouvert'); history.back(); fini(b); }, 'image/jpeg', 0.85);
+      $('rtOk').disabled = true;
+      o.toBlob(b => { $('rtOk').disabled = false; fermerR(b); }, 'image/jpeg', 0.85);
     };
   });
 }
@@ -1056,19 +1066,36 @@ function rtAppliquerRatio(ancre) {
   $('rtRot').onclick = () => { // quart de tour à droite
     const B = RT.base, n = document.createElement('canvas'); n.width = B.height; n.height = B.width;
     const g = n.getContext('2d'); g.translate(n.width, 0); g.rotate(Math.PI / 2); g.drawImage(B, 0, 0);
-    const c0 = RT.crop; RT.crop = { x: B.height - c0.y - c0.h, y: c0.x, w: c0.h, h: c0.w }; RT.base = n;
+    const c0 = RT.crop; RT.crop = { x: B.height - c0.y - c0.h, y: c0.x, w: c0.h, h: c0.w }; RT.base = n; RT.ops.push('r');
     if (RT.ratio) { RT.ratio = 1 / RT.ratio; } rtDessiner();
   };
   $('rtMir').onclick = () => {
     const B = RT.base, n = document.createElement('canvas'); n.width = B.width; n.height = B.height;
     const g = n.getContext('2d'); g.translate(n.width, 0); g.scale(-1, 1); g.drawImage(B, 0, 0);
-    RT.crop = { ...RT.crop, x: B.width - RT.crop.x - RT.crop.w }; RT.base = n; rtDessiner();
+    RT.crop = { ...RT.crop, x: B.width - RT.crop.x - RT.crop.w }; RT.base = n; RT.ops.push('m'); rtDessiner();
   };
   $('rtFmt').onclick = () => { RT.fmt = (RT.fmt + 1) % RT_FORMATS.length; RT.ratio = RT_FORMATS[RT.fmt][0]; $('rtFmtV').textContent = RT_FORMATS[RT.fmt][1]; if (!RT.ratio) RT.crop = { x: 0, y: 0, w: RT.base.width, h: RT.base.height }; else { RT.crop = { x: 0, y: 0, w: RT.base.width, h: RT.base.height }; rtAppliquerRatio(); } rtDessiner(); };
   $('rtTai').onclick = () => { RT.tai = (RT.tai + 1) % RT_TAILLES.length; RT.echelle = RT_TAILLES[RT.tai]; $('rtTaiV').textContent = Math.round(RT.echelle * 100) + ' %'; rtDessiner(); };
-  $('rtZero').onclick = () => { RT.base = RT.src; RT.crop = { x: 0, y: 0, w: RT.base.width, h: RT.base.height }; RT.echelle = 1; RT.ratio = null; RT.fmt = 0; RT.tai = 0; $('rtFmtV').textContent = 'libre'; $('rtTaiV').textContent = '100 %'; rtDessiner(); };
+  $('rtZero').onclick = () => { RT.ops = []; RT.base = RT.src; RT.crop = { x: 0, y: 0, w: RT.base.width, h: RT.base.height }; RT.echelle = 1; RT.ratio = null; RT.fmt = 0; RT.tai = 0; $('rtFmtV').textContent = 'libre'; $('rtTaiV').textContent = '100 %'; rtDessiner(); };
   window.addEventListener('resize', () => { if ($('retouche').classList.contains('ouvert')) rtDessiner(); });
-})();/* ⚡ photo rapide : photo → rapport → catégorie → commentaire facultatif */
+})();// photo déjà dans le rapport : le téléphone n'a qu'une vignette, donc il envoie les gestes (tourner, retourner,
+// rogner, taille) et le PC les applique sur la photo d'origine, en pleine qualité
+const APERCU_RT = new Map();
+async function modifierPhotoExistante(e, local, im) {
+  try {
+    let src = local && local.photo && !local.photoEnvoyee ? local.photo : null;
+    if (!src) { if (!im || !im.src) return alert('Photo pas encore chargée, réessaie dans un instant.'); src = await (await fetch(im.src)).blob(); }
+    const b = await retoucherPhoto(src); if (!b) return;
+    const v = await reduire(b, 500, 0.7);
+    if (local && local.photo && !local.photoEnvoyee) { // pas encore partie : on remplace simplement la photo
+      local.photo = b; local.vignette = v; modifie(local); await ecrire('elements', local); afficher(); return toast('✓ Photo modifiée');
+    }
+    const dem = { id: uid(), rapportId: vue.id, sectionId: e.sectionId, type: 'photo', texte: '', retoucheDe: e.id, retouche: RT.resultat, deleted: true, creeLe: new Date().toISOString(), auteur: auteur() };
+    modifie(dem); await ecrire('elements', dem);
+    const u = URL.createObjectURL(v); APERCU_RT.set(e.id, u); if (im) im.src = u;
+    toast('✓ Modification envoyée au PC');
+  } catch (err) { alert('Photo non modifiée : ' + err.message); }
+}/* ⚡ photo rapide : photo → rapport → catégorie → commentaire facultatif */
 async function photoRapide(photos, pret) {
   const recents = (await mesRapports()).filter(r => !r.cache), tous = await tousLesRapports();
   const ordre = new Map(recents.map((r, i) => [r.id, i]));
