@@ -231,7 +231,7 @@ setTimeout(function () {
 </script>
 <script>
 'use strict';
-const VERSION = '1.15.3';
+const VERSION = '1.15.4';
 const PROPRIETAIRE = 'Cbotta-5d7', DEPOT = 'rapport-essai-donnees', API = 'https://api.github.com';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -332,6 +332,7 @@ function aller(v, remplacer) { vue = v; if (remplacer) history.replaceState(v, '
 window.addEventListener('popstate', ev => {
   // retouche photo : le retour ne concerne qu'elle (la fenêtre du commentaire reste ouverte)
   if (RT.sansRetour) { RT.sansRetour = false; return; }
+  if ($('plein').classList.contains('ouvert')) { $('plein').classList.remove('ouvert'); return; }
   if ($('retouche').classList.contains('ouvert')) { $('retouche').classList.remove('ouvert'); if (RT.fini) { const f = RT.fini; RT.fini = null; f(null); } return; }
   if ($('fond').classList.contains('ouvert')) { fermer(); } vue = ev.state || { e: 'accueil' }; afficher(); });
 $('retour').onclick = () => history.back();
@@ -618,7 +619,7 @@ async function ecranCategorie() {
     const x = els.find(e => e.id === d.dataset.el);
     if (ev.target.closest('[data-mod]')) return modifierPhotoExistante(x, x, d.querySelector('img'));
     if (ev.target.closest('[data-sup]')) return supprimerDepuisTel(x, x);
-    if (ev.target.tagName === 'IMG' && (x.photo || x.vignette)) { $('plein').querySelector('img').src = ev.target.src; $('plein').classList.add('ouvert'); return; }
+    if (ev.target.tagName === 'IMG' && (x.photo || x.vignette)) { ouvrirPlein(ev.target.src); return; }
     feuilleElement(x);
   });
   if (vue.cat !== '__autre') $('actionsSec').classList.remove('cache');
@@ -835,7 +836,7 @@ async function pagesA4(r, vr, ecranAttendu) {
     champs: [['dateEssai', "Date de l'essai", fmtJour(r.dateEssai)], ['redacteur', 'Rédacteur', r.redacteur], ['matiere', 'Matière', r.matiere], ['codeSylob', 'Code Sylob', r.codeSylob]].filter(c => en[c[0]] !== false).map(c => [c[1], c[2]]),
     cats: cats.map(c => { const ss = vr.secs.filter(s => !s.masque && (c.id === '__autre' ? !ids.has(s.categorie) : s.categorie === c.id)); return { nom: c.nom, question: c.question, reponse: ss.map(s => s.reponse).filter(Boolean).join('\n'), secs: ss.map(s => ({
       titre: s.titre, meta: meta(s),
-      els: items.filter(i => i.sec === s).sort((a, b) => cmpOrdre(a.e, b.e)).map(i => ({ type: i.e.type, texte: i.e.texte, riche: i.e.html && i.e.htmlPour === i.e.texte ? i.e.html : null, largeur: i.e.largeur, meta: meta(i.e), src: srcs.get(i.e.id) || '' }))
+      els: items.filter(i => i.sec === s).sort((a, b) => cmpOrdre(a.e, b.e)).map(i => ({ type: i.e.type, texte: i.e.texte, riche: i.e.html && i.e.htmlPour === i.e.texte ? i.e.html : null, largeur: i.e.largeur, meta: meta(i.e), src: APERCU_RT.get(i.e.id) || srcs.get(i.e.id) || '', attrs: 'data-el="' + esc(i.e.id) + '"' }))
     })).filter(s => s.els.length || s.titre) }; })
   };
   if (!zone.firstChild) zone.innerHTML = '<div class="vide">Mise en pages A4…</div>';
@@ -854,7 +855,14 @@ async function pagesA4(r, vr, ecranAttendu) {
     f.style.height = ht + 'px'; $('pagesA4').style.height = Math.ceil(ht * k) + 'px';
     zone.style.minHeight = ''; dernierA4.id = r.id; dernierA4.hauteur = zone.offsetHeight;
     scrollTo(0, y);
-    d.addEventListener('click', ev => { if (ev.target.tagName === 'IMG' && ev.target.closest('figure')) { $('plein').querySelector('img').src = ev.target.src; $('plein').classList.add('ouvert'); } });
+    // toucher une photo du rapport : on ouvre l'éditeur (tourner, retourner, rogner, taille)
+    d.addEventListener('click', ev => {
+      const fig = ev.target.tagName === 'IMG' && ev.target.closest('figure[data-el]'); if (!fig) return;
+      const i = items.find(x => x.e.id === fig.dataset.el); if (!i) return;
+      if (i.e.supprDemandee || SUPPR_TEL.has(i.e.id)) return toast('Suppression demandée : à valider sur le PC');
+      modifierPhotoExistante(i.e, i.local, ev.target);
+    });
+    d.querySelectorAll('figure[data-el] img').forEach(im => { im.style.cursor = 'pointer'; });
   };
   f.srcdoc = pg.document;
 }function ecranCategorieReel(vr, c, ids) {
@@ -886,13 +894,15 @@ async function pagesA4(r, vr, ecranAttendu) {
     const i = items.find(x => x.e.id === d.dataset.el); if (!i) return;
     if (ev.target.closest('[data-mod]')) return modifierPhotoExistante(i.e, i.local, d.querySelector('img'));
     if (ev.target.closest('[data-sup]')) return supprimerDepuisTel(i.e, i.local);
-    if (ev.target.tagName === 'IMG' && ev.target.src) { $('plein').querySelector('img').src = ev.target.src; $('plein').classList.add('ouvert'); return; }
+    if (ev.target.tagName === 'IMG' && ev.target.src) { ouvrirPlein(ev.target.src); return; }
     if (i.local) feuilleElement(i.local); // ses propres ajouts : commentaire modifiable
   });
   if (vue.cat !== '__autre') $('actionsSec').classList.remove('cache');
   if (items.length && !rafraichissement) window.scrollTo(0, document.body.scrollHeight);
 }
-$('plein').onclick = () => $('plein').classList.remove('ouvert');
+// photo en grand : le bouton retour du téléphone ferme la photo (et pas l'écran)
+function ouvrirPlein(src) { $('plein').querySelector('img').src = src; $('plein').classList.add('ouvert'); history.pushState({ plein: 1, vue }, ''); }
+$('plein').onclick = () => { if (history.state && history.state.plein) history.back(); else $('plein').classList.remove('ouvert'); };
 
 /* ---------------------------------------------------------------- feuilles (saisie) */
 function ouvrir(html) { $('feuille').innerHTML = html; $('fond').classList.add('ouvert'); }
