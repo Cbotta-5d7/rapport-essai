@@ -140,11 +140,15 @@ function erreurVisible(t) {
 }
 window.addEventListener('error', function (ev) { if (!demarre) erreurVisible((ev.message || 'erreur') + (ev.lineno ? ' (ligne ' + ev.lineno + ')' : '')); else envoyerDiag('après démarrage : ' + ev.message + ' (ligne ' + ev.lineno + ')'); });
 window.addEventListener('unhandledrejection', function (ev) { var m = ev.reason && ev.reason.message || String(ev.reason); if (!demarre) erreurVisible(m); else envoyerDiag('après démarrage : ' + m); });
-setTimeout(function () { if (!demarre) erreurVisible('le démarrage ne se termine pas (plus de 10 s).'); }, 10000);
+setTimeout(function () {
+  if (demarre) return;
+  if (etapeDemarrage.indexOf('mémoire') >= 0) erreurVisible('une ancienne version de l\'appli est encore ouverte et bloque la mise à jour. Ferme toutes les fenêtres de l\'appli et de Chrome (applis récentes), puis rouvre. L\'appli repart toute seule dès qu\'elle est fermée.');
+  else erreurVisible('le démarrage ne se termine pas (plus de 10 s).');
+}, 10000);
 </script>
 <script>
 'use strict';
-const VERSION = '1.6.2';
+const VERSION = '1.6.3';
 const PROPRIETAIRE = 'Cbotta-5d7', DEPOT = 'rapport-essai-donnees', API = 'https://api.github.com';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
