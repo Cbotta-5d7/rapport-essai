@@ -1,0 +1,19 @@
+{
+  "name": "Rapport d'essai BM",
+  "short_name": "Rapport d'essai",
+  "description": "Rapports d'essai du Bureau Méthodes DODO : photos et commentaires envoyés au PC.",
+  "lang": "fr",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#150B4E",
+  "theme_color": "#150B4E",
+  "icons": [
+    { "src": "icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icone-192-masque.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icone-512-masque.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
