@@ -166,7 +166,7 @@ setTimeout(function () {
 </script>
 <script>
 'use strict';
-const VERSION = '1.9.0';
+const VERSION = '1.10.0';
 const PROPRIETAIRE = 'Cbotta-5d7', DEPOT = 'rapport-essai-donnees', API = 'https://api.github.com';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -516,10 +516,9 @@ async function ecranRapport() {
     const n = nbDe(x => x === c.id);
     return `<button class="ligne" data-cat="${esc(c.id)}"><span class="t"><b>${esc(c.nom)}</b></span><span class="nb${n ? '' : ' zero'}">${n}</span><span class="chev">›</span></button>`;
   }).join('')}${nAutres ? `<button class="ligne" data-cat="__autre"><span class="t"><b>Autres</b><span>Catégorie supprimée sur le PC</span></span><span class="nb">${nAutres}</span><span class="chev">›</span></button>` : ''}</div>
-  <button class="gros" id="voirApercu"><span class="i">👁️</span><span>Aperçu du rapport<small>Tout le rapport, comme dans le PDF</small></span></button>
-  <p style="font-size:13px;color:var(--doux);text-align:center">${vr ? 'Le rapport tel qu\'il est sur le PC, mis à jour en direct.' : 'Chargement du rapport du PC… (ce téléphone affiche pour l\'instant ses propres ajouts)'}</p>`;
+  <div id="a4zone" style="margin-top:18px">${vr ? '' : '<div class="vide">Chargement du rapport du PC…</div>'}</div><div style="height:30px"></div>`;
   $('ecran').querySelectorAll('[data-cat]').forEach(b => b.onclick = () => aller({ e: 'categorie', id: r.id, cat: b.dataset.cat }));
-  $('voirApercu').onclick = () => aller({ e: 'apercu', id: r.id });
+  if (vr) pagesA4(r, vr, 'rapport');
 }
 function categorie(id) { return categories().find(c => c.id === id) || { id, nom: 'Autres', question: '' }; }
 async function ecranCategorie() {
@@ -591,8 +590,10 @@ function blocsA4(p) {
   const n = Math.min(3, Math.max(1, +p.parLigne || 2)), hImg = { 1: 125, 2: 82, 3: 56 }[n];
   const b = [];
   for (const c of p.cats || []) {
-    if (!c.secs || !c.secs.length) continue;
-    b.push({ html: `<h2 class="cat">${esc(c.nom)}</h2>`, lie: true });
+    const plein = (c.secs || []).some(s => (s.els && s.els.length) || s.titre || s.reponse);
+    if (!plein && !c.vide) continue; // c.vide : catégorie vide montrée quand même (vue de travail seulement)
+    b.push({ html: `<h2 class="cat" ${c.attrs || ''}>${esc(c.nom)}</h2>`, lie: true });
+    if (!plein) { b.push({ html: c.vide }); continue; }
     // toutes les photos de la catégorie se suivent (plus de coupure par section)
     let photos = [];
     const vider = () => {
@@ -602,10 +603,12 @@ function blocsA4(p) {
     for (const s of c.secs) {
       // PAS de titres de section : un éventuel titre ou réponse s'écrit comme un commentaire (date · qui)
       const txt = [s.titre ? `<b>${esc(s.titre)}</b>` : '', s.reponse ? (s.question ? `<b>${esc(s.question)} :</b> ` : '') + esc(s.reponse) : ''].filter(Boolean).join('<br>');
-      if (txt) { vider(); b.push({ html: `<div class="t" ${s.attrs || ''}>${s.meta ? `<div class="mt">${esc(s.meta)}</div>` : ''}<p>${txt}</p></div>` }); }
+      if (s.html) { vider(); b.push({ html: s.html }); } // vue de travail : bloc préparé (champs modifiables)
+      else if (txt) { vider(); b.push({ html: `<div class="t" ${s.attrs || ''}>${s.meta ? `<div class="mt">${esc(s.meta)}</div>` : ''}<p>${txt}</p></div>` }); }
       for (const x of s.els || []) {
         if (x.type === 'photo') {
-          photos.push(`<figure ${x.attrs || ''}><img src="${esc(x.src || '')}" style="max-height:${hImg}mm"><figcaption>${x.texte ? `<b>${esc(x.texte)}</b>` : ''}${x.meta ? `<span>${esc(x.meta)}</span>` : ''}</figcaption></figure>`);
+          photos.push(x.html ? x.html(hImg) : `<figure ${x.attrs || ''}><img src="${esc(x.src || '')}" style="max-height:${hImg}mm"><figcaption>${x.texte ? `<b>${esc(x.texte)}</b>` : ''}${x.meta ? `<span>${esc(x.meta)}</span>` : ''}</figcaption></figure>`);
+        } else if (x.html) { vider(); b.push({ html: x.html(hImg) });
         } else {
           vider();
           // un long commentaire est coupé par paragraphes pour pouvoir passer sur la page suivante
@@ -620,7 +623,7 @@ function blocsA4(p) {
 }
 // mesure chaque bloc dans un cadre invisible (photos chargées), puis répartit sur des pages A4
 async function mettreEnPages(p) {
-  const css = cssPagesA4(p.couleur), ent = enteteA4(p), blocs = blocsA4(p);
+  const css = cssPagesA4(p.couleur) + (p.cssEnPlus || ''), ent = enteteA4(p), blocs = blocsA4(p);
   const f = document.createElement('iframe');
   f.style.cssText = 'position:fixed;left:-3000px;top:0;width:230mm;height:400mm;visibility:hidden;border:0';
   document.body.appendChild(f);
@@ -655,6 +658,14 @@ async function ecranApercu() {
   suivreRapport(r.id);
   const vr = await vueReelle(r.id);
   if (!vr) { $('ecran').innerHTML = '<div class="vide">Chargement du rapport du PC…</div>'; return; }
+  if (!$('a4zone')) $('ecran').innerHTML = '<div id="a4zone"></div><div style="height:30px"></div>';
+  await pagesA4(r, vr, 'apercu');
+}
+// le rapport en vraies pages A4, dans #a4zone (écran du rapport et aperçu)
+const dernierA4 = { id: null, hauteur: 0 };
+async function pagesA4(r, vr, ecranAttendu) {
+  const zone = $('a4zone'); if (!zone) return;
+  if (dernierA4.id === r.id && dernierA4.hauteur && !zone.firstChild) zone.style.minHeight = dernierA4.hauteur + 'px';
   const o = reglagesImpr(), en = o.entete || {}, mp = o.miseEnPage || {};
   const meta = x => [mp.afficherDate !== false && x.creeLe ? fmtDH(x.creeLe) : '', mp.afficherAuteur !== false ? x.auteur : ''].filter(Boolean).join(' · ');
   const cats = categories().slice(), ids = new Set(cats.map(c => c.id));
@@ -670,20 +681,21 @@ async function ecranApercu() {
       els: items.filter(i => i.sec === s).sort((a, b) => cmpOrdre(a.e, b.e)).map(i => ({ type: i.e.type, texte: i.e.texte, meta: meta(i.e), src: srcs.get(i.e.id) || '' }))
     })).filter(s => s.els.length || s.titre || s.reponse) }))
   };
-  if (!$('ecran').querySelector('#pagesA4')) $('ecran').innerHTML = '<div class="vide">Mise en pages A4…</div>';
+  if (!zone.firstChild) zone.innerHTML = '<div class="vide">Mise en pages A4…</div>';
   const pg = await mettreEnPages(p);
-  if (vue.e !== 'apercu') return;
+  if (vue.e !== ecranAttendu || vue.id !== r.id || !document.body.contains(zone)) return;
   // les pages A4 (794 px de large) réduites à la largeur de l'écran
-  const l = Math.min($('ecran').clientWidth || innerWidth - 24, 900), k = l / 794;
+  const l = Math.min(zone.clientWidth || innerWidth - 24, 900), k = l / 794;
   const y = scrollY;
-  $('ecran').innerHTML = `<div class="ap-nb">${pg.nb} page${pg.nb > 1 ? 's' : ''} A4 · exactement comme le PDF</div><div id="pagesA4" style="width:${l}px;overflow:hidden;margin:0 auto"><iframe style="width:794px;border:0;transform:scale(${k});transform-origin:0 0;display:block"></iframe></div><div style="height:30px"></div>`;
-  const f = $('ecran').querySelector('iframe');
+  zone.innerHTML = `<div class="ap-nb">📄 Le rapport · ${pg.nb} page${pg.nb > 1 ? 's' : ''} A4, exactement comme le PDF</div><div id="pagesA4" style="width:${l}px;overflow:hidden;margin:0 auto;height:${dernierA4.id === r.id ? Math.max(0, dernierA4.hauteur - 30) : 0}px"><iframe style="width:794px;border:0;transform:scale(${k});transform-origin:0 0;display:block"></iframe></div>`;
+  const f = zone.querySelector('iframe');
   f.onload = () => {
     const d = f.contentDocument; if (!d || !d.body) return;
     d.body.style.padding = '0'; d.body.style.background = 'transparent';
     d.querySelectorAll('.page').forEach(x => { x.style.margin = '0 0 24px'; });
     const ht = d.documentElement.scrollHeight;
     f.style.height = ht + 'px'; $('pagesA4').style.height = Math.ceil(ht * k) + 'px';
+    zone.style.minHeight = ''; dernierA4.id = r.id; dernierA4.hauteur = zone.offsetHeight;
     scrollTo(0, y);
     d.addEventListener('click', ev => { if (ev.target.tagName === 'IMG' && ev.target.closest('figure')) { $('plein').querySelector('img').src = ev.target.src; $('plein').classList.add('ouvert'); } });
   };
@@ -747,7 +759,17 @@ $('ajTexte').onclick = () => {
 };
 
 /* ---------------------------------------------------------------- photo : réduite à 1600 px (JPEG), vignette 400 px */
-function reduire(fichier, max, qualite) {
+async function reduire(fichier, max, qualite) {
+  // rapide : décodage par le téléphone (createImageBitmap), sinon méthode classique
+  if (window.createImageBitmap) {
+    try {
+      const bm = await createImageBitmap(fichier, { imageOrientation: 'from-image' });
+      const r = Math.min(1, max / Math.max(bm.width, bm.height)), c = document.createElement('canvas');
+      c.width = Math.round(bm.width * r); c.height = Math.round(bm.height * r);
+      c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height); if (bm.close) bm.close();
+      return await new Promise((ok, ko) => c.toBlob(b => b ? ok(b) : ko(new Error('conversion impossible')), 'image/jpeg', qualite));
+    } catch (_) {}
+  }
   return new Promise((ok, ko) => {
     const url = URL.createObjectURL(fichier), img = new Image();
     img.onload = () => {
@@ -782,10 +804,14 @@ async function enregistrerPhotos(rapportId, catId, photos, texte) {
 async function photosChoisies(ev) {
   const fichiers = [...ev.target.files]; ev.target.value = ''; if (!fichiers.length) return;
   let photos;
+  // ⚡ photo rapide : les questions s'affichent TOUT DE SUITE, la photo se prépare pendant ce temps
+  if (photosPour === 'rapide') {
+    const pret = preparerPhotos(fichiers); pret.catch(() => {});
+    return photoRapide(fichiers.map(f => ({ apercu: f })), pret);
+  }
   $('chargementTexte').textContent = fichiers.length > 1 ? 'Préparation de ' + fichiers.length + ' photos…' : 'Préparation de la photo…';
   $('chargement').classList.add('ouvert');
   try { photos = await preparerPhotos(fichiers); } catch (e) { $('chargement').classList.remove('ouvert'); return alert('Photo non ajoutée : ' + e.message); }
-  if (photosPour === 'rapide') { try { await photoRapide(photos); } finally { $('chargement').classList.remove('ouvert'); } return; }
   $('chargement').classList.remove('ouvert');
   if (photosPour === 'rapide') return photoRapide(photos);
   if (vue.e !== 'categorie' && vue.e !== 'section') return;
@@ -809,13 +835,14 @@ function feuilleCommentaire(photos, valider, titreF) {
 }
 
 /* ⚡ photo rapide : photo → rapport → catégorie → commentaire facultatif */
-async function photoRapide(photos) {
+async function photoRapide(photos, pret) {
   const recents = (await mesRapports()).filter(r => !r.cache), tous = await tousLesRapports();
   const ordre = new Map(recents.map((r, i) => [r.id, i]));
   tous.sort((a, b) => (ordre.has(a.id) ? ordre.get(a.id) : 999) - (ordre.has(b.id) ? ordre.get(b.id) : 999) || String(a.titre || '').localeCompare(String(b.titre || '')));
   const choix = {};
   const tete = () => `<img class="apercu" id="fApercu" alt="">${photos.length > 1 ? `<p style="margin:-6px 2px 12px;color:var(--doux);font-size:14px">${photos.length} photos</p>` : ''}`;
-  const montrer = () => { $('fApercu').src = URL.createObjectURL(photos[0].vignette); };
+  const urlApercu = URL.createObjectURL(photos[0].vignette || photos[0].apercu);
+  const montrer = () => { $('fApercu').src = urlApercu; };
   const etapeRapport = () => {
     ouvrir(tete() + `<div class="etape">1 · Dans quel rapport ?</div>
       <button class="b plein large" id="fNouveau" style="margin-bottom:12px">➕ Créer un nouveau rapport</button>
@@ -879,9 +906,10 @@ async function photoRapide(photos) {
       $('fOk').disabled = true;
       try {
         const r = await rapportLocal(choix.r.id); if (!r) throw new Error('rapport introuvable');
-        await enregistrerPhotos(r.id, choix.c.id, photos, t);
+        $('fOk').textContent = '⏳ Ajout…';
+        await enregistrerPhotos(r.id, choix.c.id, pret ? await pret : photos, t);
         fermer(); toast('✓ Ajouté à « ' + r.titre + ' »'); afficher();
-      } catch (e) { $('fOk').disabled = false; alert('Photo non ajoutée : ' + e.message); }
+      } catch (e) { $('fOk').disabled = false; $('fOk').textContent = '✓ Ajouter'; alert('Photo non ajoutée : ' + e.message); }
     };
   };
   etapeRapport();
