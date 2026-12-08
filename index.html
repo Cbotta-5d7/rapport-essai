@@ -210,6 +210,7 @@
   .gal-tel { position:relative; background:#fff; border-radius:12px; overflow:hidden; box-shadow:0 1px 5px rgba(21,11,78,.12); }
   .gal-tel img { width:100%; height:130px; object-fit:cover; display:block; background:#eceaf5; }
   .gal-tel .lg { padding:6px 8px 0; font-size:13px; font-weight:700; color:var(--nuit); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .gal-tel .lg.vide { color:#a7a3bd; font-weight:500; font-style:italic; }
   .gal-tel .mt { padding:2px 8px 8px; font-size:11px; color:var(--doux); }
   .gal-tel .sup { position:absolute; top:6px; right:6px; width:34px; height:34px; border-radius:10px; border:0; background:rgba(255,255,255,.94); color:var(--rouge); display:flex; align-items:center; justify-content:center; box-shadow:0 1px 5px rgba(0,0,0,.25); }
   .gal-tel .sup svg { width:18px; height:18px; }
@@ -286,7 +287,7 @@ setTimeout(function () {
 </script>
 <script>
 'use strict';
-const VERSION = '1.22.0';
+const VERSION = '1.23.0';
 const PROPRIETAIRE = 'Cbotta-5d7', DEPOT = 'rapport-essai-donnees', API = 'https://api.github.com';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -959,7 +960,7 @@ async function pagesA4(r, vr, ecranAttendu) {
     const e = i.e;
     return `<div class="el${e.masque ? ' masque' : ''}${e.supprDemandee || SUPPR_TEL.has(e.id) ? ' a-suppr' : ''}" data-el="${esc(e.id)}">${e.type === 'photo' ? `<img data-img="${esc(e.id)}" alt=""><button class="ph-mod" data-mod="1" type="button"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 2v14a2 2 0 0 0 2 2h14'/><path d='M18 22V8a2 2 0 0 0-2-2H2'/></svg>Modifier</button><button class="ph-sup" data-sup="1" type="button" title="Supprimer"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 6h18'/><path d='M8 6V4h8v2'/><path d='M19 6l-1 14H6L5 6'/><path d='M10 11v6M14 11v6'/></svg></button>` : `<button class="ph-sup" data-sup="1" type="button" title="Supprimer"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 6h18'/><path d='M8 6V4h8v2'/><path d='M19 6l-1 14H6L5 6'/><path d='M10 11v6M14 11v6'/></svg></button>`}
       <div class="m">🕒 ${esc(fmtDH(e.creeLe))}${e.auteur ? ' · ' + esc(e.auteur) : ''}<span class="etat">${e.supprDemandee || SUPPR_TEL.has(e.id) ? '🗑 suppression à valider sur le PC' : i.attente || (i.local && i.local.aEnvoyer) ? '⏳ envoi…' : e.masque ? '🚫 pas dans le PDF' : ''}</span></div>
-      <div class="tx${e.texte ? '' : ' vide2'}">${e.texte ? esc(e.texte) : (e.type === 'photo' && i.local ? 'Touche pour ajouter un commentaire' : '')}</div></div>`;
+      ${(() => { const tx = LEG_TEL.has(e.id) ? LEG_TEL.get(e.id) : e.texte; return `<div class="tx${tx ? '' : ' vide2'}">${tx ? esc(tx) : (e.type === 'photo' ? '＋ Touche pour ajouter une légende' : '')}</div>`; })()}</div>`;
   };
   let h = '';
   for (const s of vr.secs.filter(s => dansCat(s.categorie))) {
@@ -983,6 +984,7 @@ async function pagesA4(r, vr, ecranAttendu) {
     if (ev.target.closest('[data-sup]')) return supprimerDepuisTel(i.e, i.local);
     if (ev.target.tagName === 'IMG' && ev.target.src) { ouvrirPlein(ev.target.src); return; }
     if (i.local) feuilleElement(i.local); // ses propres ajouts : commentaire modifiable
+    else if (i.e.type === 'photo') feuilleLegende(i.e); // photo déjà dans le rapport : légende envoyée au PC
   });
   if (vue.cat !== '__autre') $('actionsSec').classList.remove('cache');
   if (items.length && !rafraichissement) window.scrollTo(0, document.body.scrollHeight);
@@ -1110,7 +1112,7 @@ async function ecranGalerie() {
   $('ecran').innerHTML = `<button class="b plein large" id="galRafale" style="margin-bottom:14px">📷 Photos rapide</button>`
     + (l.length ? `<div class="gal-grille">${l.map(i => `<div class="gal-tel" data-galid="${esc(i.g.id)}"><img data-galimg="${esc(i.g.id)}" alt="">${i.g.video || (i.lo && i.lo.aVideo) ? '<span class="badge-vid">🎬 Vidéo</span>' : ''}${i.recu ? '' : '<span class="etat">⏳ envoi…</span>'}
         <button class="sup" data-galsup="${esc(i.g.id)}" type="button" title="Supprimer"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 6h18'/><path d='M8 6V4h8v2'/><path d='M19 6l-1 14H6L5 6'/><path d='M10 11v6M14 11v6'/></svg></button>
-        <div class="lg">${esc(i.g.texte || 'Sans légende')}</div><div class="mt">${esc([i.g.creeLe ? fmtDH(i.g.creeLe) : '', i.g.auteur].filter(Boolean).join(' · '))}</div></div>`).join('')}</div>`
+        ${(() => { const tx = LEG_TEL.has(i.g.id) ? LEG_TEL.get(i.g.id) : i.g.texte; return `<div class="lg${tx ? '' : ' vide'}">${esc(tx || '＋ Ajouter une légende')}</div>`; })()}<div class="mt">${esc([i.g.creeLe ? fmtDH(i.g.creeLe) : '', i.g.auteur].filter(Boolean).join(' · '))}</div></div>`).join('')}</div>`
       : '<div class="vide">La galerie est vide.<br>Prends des photos avec <b>Photos rapide</b> : tu les rangeras ensuite dans les rapports depuis le PC.</div>')
     + '<div style="height:30px"></div>';
   $('galRafale').onclick = () => rafale(true);
@@ -1123,6 +1125,7 @@ async function ecranGalerie() {
       else { const x = { id: i.g.id, rapportId: GAL_ID, sectionId: GAL_ID, type: 'photo', texte: '', deleted: true, creeLe: i.g.creeLe, auteur: auteur() }; modifie(x); await ecrire('elements', x); }
       await assurerGalerie(); toast('🗑 Photo supprimée de la galerie'); return afficher();
     }
+    if (ev.target.closest('.lg')) return legendeGalTel(i);
     const im = d.querySelector('img'); if (im && im.src) ouvrirPlein(im.src);
   });
 }
@@ -1408,7 +1411,38 @@ function rtAppliquerRatio(ancre) {
   window.addEventListener('resize', () => { if ($('retouche').classList.contains('ouvert')) rtDessiner(); });
 })();// photo déjà dans le rapport : le téléphone n'a qu'une vignette, donc il envoie les gestes (tourner, retourner,
 // rogner, taille) et le PC les applique sur la photo d'origine, en pleine qualité
-const APERCU_RT = new Map(), SUPPR_TEL = new Set();
+const APERCU_RT = new Map(), SUPPR_TEL = new Set(), LEG_TEL = new Map();
+// légende d'une photo déjà dans le rapport (ajoutée par le PC ou un autre téléphone) : envoyée au PC qui l'applique
+function feuilleLegende(e) {
+  const avant = LEG_TEL.has(e.id) ? LEG_TEL.get(e.id) : (e.texte || '');
+  ouvrir(`<h2>Légende de la photo</h2>
+    <label class="ch"><textarea id="fTexte" placeholder="Légende (facultatif)">${esc(avant)}</textarea></label>
+    <div class="duo"><button class="b" id="fAnnuler">Annuler</button><button class="b plein" id="fOk">Enregistrer</button></div>`);
+  setTimeout(() => $('fTexte').focus(), 80);
+  $('fAnnuler').onclick = fermer;
+  $('fOk').onclick = async () => {
+    const t = $('fTexte').value.trim(); if (t === avant) return fermer();
+    const dem = { id: uid(), rapportId: vue.id, sectionId: e.sectionId, type: 'photo', texte: '', legendeDe: e.id, legende: t, deleted: true, creeLe: new Date().toISOString(), auteur: auteur() };
+    modifie(dem); await ecrire('elements', dem); LEG_TEL.set(e.id, t);
+    fermer(); afficher(); toast('✓ Légende envoyée au PC');
+  };
+}
+// légende d'une photo de la galerie (avant qu'elle soit rangée dans un rapport sur le PC)
+function legendeGalTel(i) {
+  const avant = LEG_TEL.has(i.g.id) ? LEG_TEL.get(i.g.id) : (i.g.texte || '');
+  ouvrir(`<h2>Légende de la photo</h2>
+    <label class="ch"><textarea id="fTexte" placeholder="Légende (facultatif)">${esc(avant)}</textarea></label>
+    <div class="duo"><button class="b" id="fAnnuler">Annuler</button><button class="b plein" id="fOk">Enregistrer</button></div>`);
+  setTimeout(() => $('fTexte').focus(), 80);
+  $('fAnnuler').onclick = fermer;
+  $('fOk').onclick = async () => {
+    const t = $('fTexte').value.trim(); if (t === avant) return fermer();
+    if (i.lo) { i.lo.texte = t; modifie(i.lo); await ecrire('elements', i.lo); }
+    else { const x = { id: i.g.id, rapportId: GAL_ID, sectionId: GAL_ID, type: 'photo', texte: t, creeLe: i.g.creeLe, auteur: i.g.auteur || auteur() }; modifie(x); await ecrire('elements', x); }
+    LEG_TEL.set(i.g.id, t); await assurerGalerie();
+    fermer(); afficher(); toast('✓ Légende envoyée au PC');
+  };
+}
 // suppression : ce qui n'est pas encore parti au PC est supprimé tout de suite ; sinon le PC doit valider
 async function supprimerDepuisTel(e, local) {
   const quoi = e.type === 'photo' ? 'cette photo' : 'ce commentaire';
