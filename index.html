@@ -286,7 +286,7 @@ setTimeout(function () {
 </script>
 <script>
 'use strict';
-const VERSION = '1.20.0';
+const VERSION = '1.21.0';
 const PROPRIETAIRE = 'Cbotta-5d7', DEPOT = 'rapport-essai-donnees', API = 'https://api.github.com';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -520,22 +520,21 @@ async function ecranChoisir() {
   lireConfig().then(() => { if (vue.e === 'choisir') { tousLesRapports().then(t => { tous.length = 0; tous.push(...t.sort((a, b) => String(a.titre || '').localeCompare(String(b.titre || '')))); dessiner(); }); } });
 }
 // titre normalisé : « #3 - FIBRE ALLERBAN + A CARDER COUETTE (RAPPORT DE TEST BM) »
-const SUFFIXE_TITRE = ' (RAPPORT DE TEST BM)';
 const numeroTitre = t => { const m = String(t || '').match(/^\s*#\s*(\d+)/); return m ? m[1] : ''; };
 const nomTitre = t => String(t || '').replace(/^\s*#\s*\d+\s*-?\s*/, '').replace(/\s*\(RAPPORT DE TEST BM\)\s*$/i, '');
 function champTitre() {
   return `<div class="ch-titre">Titre *
     <div class="titre-nx"><span class="tx">#</span><input id="nNum" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="N°"><span class="tx">-</span><input id="nNom" autocomplete="off" placeholder="Nom de la demande"></div>
-    <div class="titre-suf">N° et nom de la demande dans Nexplan · « ${esc(SUFFIXE_TITRE.trim())} » est ajouté tout seul</div>
+    <div class="titre-suf">N° et nom de la demande dans Nexplan</div>
     <div class="titre-ap" id="nApercu"></div><input type="hidden" id="nTitre"></div>`;
 }
 function brancherTitre(apres) {
   const maj = () => {
     const n = $('nNum').value.replace(/\D/g, ''); if ($('nNum').value !== n) $('nNum').value = n;
     const nom = $('nNom').value.trim().replace(/\s+/g, ' ');
-    $('nTitre').value = n && nom ? `#${n} - ${nom}${SUFFIXE_TITRE}` : '';
+    $('nTitre').value = n && nom ? `#${n} - ${nom}` : '';
     $('nApercu').className = 'titre-ap' + ($('nTitre').value ? '' : ' vide');
-    $('nApercu').innerHTML = '<small>Titre du rapport :</small><b>' + esc($('nTitre').value || `#${n || '3'} - ${nom || 'FIBRE ALLERBAN + A CARDER COUETTE'}${SUFFIXE_TITRE}`) + '</b>';
+    $('nApercu').innerHTML = '<small>Titre du rapport :</small><b>' + esc($('nTitre').value || `#${n || '3'} - ${nom || 'FIBRE ALLERBAN + A CARDER COUETTE'}`) + '</b>';
     if (apres) apres();
   };
   $('nNum').oninput = maj; $('nNom').oninput = maj; maj();
