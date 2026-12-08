@@ -286,7 +286,7 @@ setTimeout(function () {
 </script>
 <script>
 'use strict';
-const VERSION = '1.21.0';
+const VERSION = '1.22.0';
 const PROPRIETAIRE = 'Cbotta-5d7', DEPOT = 'rapport-essai-donnees', API = 'https://api.github.com';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -458,8 +458,8 @@ async function mesRapports() {
   for (const r of rs) r.nbSec = secs.filter(s => s.rapportId === r.id && !s.deleted).length;
   return rs.filter(r => r.id !== GAL_ID && !supprimeSurPC(r, enAttente)).sort((a, b) => (b.utiliseLe || 0) - (a.utiliseLe || 0));
 }
-// les derniers créés en premier
-const parCreation = (a, b) => String(b.creeLe || b.dateEssai || '').localeCompare(String(a.creeLe || a.dateEssai || '')) || String(a.titre || '').localeCompare(String(b.titre || ''));
+// comme sur le PC : n° Nexplan décroissant (sans n° à la fin), puis les derniers créés
+const parCreation = (a, b) => (+numeroTitre(b.titre) || -1) - (+numeroTitre(a.titre) || -1) || String(b.creeLe || b.dateEssai || '').localeCompare(String(a.creeLe || a.dateEssai || '')) || String(a.titre || '').localeCompare(String(b.titre || ''));
 async function ecranAccueil() {
   titre("Essais BM", 'Bonjour ' + auteur());
   $('ecran').innerHTML = bandeauInstall() + `
@@ -509,7 +509,7 @@ async function ecranChoisir() {
   titre('Rapport existant');
   $('ecran').innerHTML = `<label class="ch"><input id="cherche" placeholder="🔍 Rechercher (titre, matière, code Sylob)" autocomplete="off"></label><div class="carte" id="liste"></div>
     <p style="font-size:13px;color:var(--doux);text-align:center">Liste mise à jour par le PC${navigator.onLine ? '' : ' — hors ligne : dernière liste connue'}.</p>`;
-  const tous = (await tousLesRapports()).sort((a, b) => String(a.titre || '').localeCompare(String(b.titre || '')));
+  const tous = (await tousLesRapports()).sort(parCreation);
   const dessiner = () => {
     const q = normaliser($('cherche').value);
     const l = tous.filter(r => !q || normaliser([r.titre, r.matiere, r.codeSylob].join(' ')).includes(q));
@@ -517,7 +517,7 @@ async function ecranChoisir() {
     lierRapports();
   };
   $('cherche').oninput = dessiner; dessiner();
-  lireConfig().then(() => { if (vue.e === 'choisir') { tousLesRapports().then(t => { tous.length = 0; tous.push(...t.sort((a, b) => String(a.titre || '').localeCompare(String(b.titre || '')))); dessiner(); }); } });
+  lireConfig().then(() => { if (vue.e === 'choisir') { tousLesRapports().then(t => { tous.length = 0; tous.push(...t.sort(parCreation)); dessiner(); }); } });
 }
 // titre normalisé : « #3 - FIBRE ALLERBAN + A CARDER COUETTE (RAPPORT DE TEST BM) »
 const numeroTitre = t => { const m = String(t || '').match(/^\s*#\s*(\d+)/); return m ? m[1] : ''; };
@@ -1437,7 +1437,7 @@ async function modifierPhotoExistante(e, local, im) {
 async function photoRapide(photos, pret) {
   const recents = (await mesRapports()).filter(r => !r.cache), tous = await tousLesRapports();
   const ordre = new Map(recents.map((r, i) => [r.id, i]));
-  tous.sort((a, b) => (ordre.has(a.id) ? ordre.get(a.id) : 999) - (ordre.has(b.id) ? ordre.get(b.id) : 999) || String(a.titre || '').localeCompare(String(b.titre || '')));
+  tous.sort((a, b) => (ordre.has(a.id) ? ordre.get(a.id) : 999) - (ordre.has(b.id) ? ordre.get(b.id) : 999) || parCreation(a, b));
   const choix = {};
   const sansPhoto = !photos.length;
   const tete = () => sansPhoto ? '' : `<div class="ph-boite"><img class="apercu" id="fApercu" alt=""><button class="ph-retouche" id="fRetouche" type="button"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 2v14a2 2 0 0 0 2 2h14'/><path d='M18 22V8a2 2 0 0 0-2-2H2'/></svg>Modifier la photo</button></div>${photos.length > 1 ? `<p style="margin:-6px 2px 12px;color:var(--doux);font-size:14px">${photos.length} photos</p>` : ''}`;
