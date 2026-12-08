@@ -58,7 +58,17 @@
   .nb.zero { background:#e3e1ee; color:var(--doux); }
   .vide { text-align:center; color:var(--doux); padding:22px 10px; font-size:15px; }
   label.ch { display:block; font-size:14px; color:var(--doux); margin:0 0 14px; }
-  label.ch input, label.ch textarea { display:block; width:100%; margin-top:5px; padding:13px 12px; border:1.5px solid #cfcce0; border-radius:10px; background:#fff; font-size:17px; color:var(--texte); }
+  label.ch-titre { display:block; font-weight:700; font-size:14px; margin:12px 0 4px; }
+.titre-nx { display:flex; align-items:center; gap:6px; margin-top:5px; }
+.titre-nx .tx { font-size:20px; font-weight:900; color:var(--nuit); }
+.titre-nx input { padding:13px 10px; border:1.5px solid #cfcce0; border-radius:10px; background:#fff; font-size:17px; color:var(--texte); min-width:0; }
+.titre-nx #nNum { width:72px; flex:none; text-align:center; font-weight:800; }
+.titre-nx #nNom { flex:1; }
+.titre-suf { margin-top:6px; font-size:12px; color:#6b6788; }
+.titre-ap { margin-top:8px; padding:9px 11px; border-radius:10px; background:#f3f2f9; border:1.5px dashed #cfcbe4; color:var(--nuit); font-weight:800; font-size:15px; word-break:break-word; }
+.titre-ap small { display:block; font-weight:500; font-size:11.5px; color:#6b6788; }
+.titre-ap.vide b { color:#a7a3bd; }
+.ch input, label.ch textarea { display:block; width:100%; margin-top:5px; padding:13px 12px; border:1.5px solid #cfcce0; border-radius:10px; background:#fff; font-size:17px; color:var(--texte); }
   label.ch textarea { min-height:120px; resize:vertical; }
   input:focus, textarea:focus { outline:none; border-color:var(--nuit) !important; }
   .info { background:#fff6e0; border:1px solid #f1d48a; color:#6b5210; padding:12px; border-radius:10px; font-size:15px; margin-bottom:14px; }
@@ -276,7 +286,7 @@ setTimeout(function () {
 </script>
 <script>
 'use strict';
-const VERSION = '1.19.0';
+const VERSION = '1.20.0';
 const PROPRIETAIRE = 'Cbotta-5d7', DEPOT = 'rapport-essai-donnees', API = 'https://api.github.com';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -509,30 +519,54 @@ async function ecranChoisir() {
   $('cherche').oninput = dessiner; dessiner();
   lireConfig().then(() => { if (vue.e === 'choisir') { tousLesRapports().then(t => { tous.length = 0; tous.push(...t.sort((a, b) => String(a.titre || '').localeCompare(String(b.titre || '')))); dessiner(); }); } });
 }
+// titre normalisé : « #3 - FIBRE ALLERBAN + A CARDER COUETTE (RAPPORT DE TEST BM) »
+const SUFFIXE_TITRE = ' (RAPPORT DE TEST BM)';
+const numeroTitre = t => { const m = String(t || '').match(/^\s*#\s*(\d+)/); return m ? m[1] : ''; };
+const nomTitre = t => String(t || '').replace(/^\s*#\s*\d+\s*-?\s*/, '').replace(/\s*\(RAPPORT DE TEST BM\)\s*$/i, '');
+function champTitre() {
+  return `<div class="ch-titre">Titre *
+    <div class="titre-nx"><span class="tx">#</span><input id="nNum" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="N°"><span class="tx">-</span><input id="nNom" autocomplete="off" placeholder="Nom de la demande"></div>
+    <div class="titre-suf">N° et nom de la demande dans Nexplan · « ${esc(SUFFIXE_TITRE.trim())} » est ajouté tout seul</div>
+    <div class="titre-ap" id="nApercu"></div><input type="hidden" id="nTitre"></div>`;
+}
+function brancherTitre(apres) {
+  const maj = () => {
+    const n = $('nNum').value.replace(/\D/g, ''); if ($('nNum').value !== n) $('nNum').value = n;
+    const nom = $('nNom').value.trim().replace(/\s+/g, ' ');
+    $('nTitre').value = n && nom ? `#${n} - ${nom}${SUFFIXE_TITRE}` : '';
+    $('nApercu').className = 'titre-ap' + ($('nTitre').value ? '' : ' vide');
+    $('nApercu').innerHTML = '<small>Titre du rapport :</small><b>' + esc($('nTitre').value || `#${n || '3'} - ${nom || 'FIBRE ALLERBAN + A CARDER COUETTE'}${SUFFIXE_TITRE}`) + '</b>';
+    if (apres) apres();
+  };
+  $('nNum').oninput = maj; $('nNom').oninput = maj; maj();
+}
+function titresProches(tous) {
+  const q = normaliser($('nNom').value), num = $('nNum').value;
+  return tous.filter(r => (num && numeroTitre(r.titre) === num) || (q.length >= 3 && (() => { const t = normaliser(nomTitre(r.titre)); return t === q || t.includes(q) || q.includes(t); })())).slice(0, 4);
+}
 async function ecranNouveau() {
   titre('Nouveau rapport');
-  $('ecran').innerHTML = `<div class="info">ℹ️ Merci de garder <b>le même titre que la demande d'essai dans Nexplan</b>.</div>
-    <label class="ch">Titre *<input id="nTitre" autocomplete="off"></label><div id="proches"></div>
-    <label class="ch">Matière<input id="nMat" autocomplete="off"></label>
+  $('ecran').innerHTML = `<div class="info">ℹ️ Recopie <b>le numéro et le nom de la demande d'essai dans Nexplan</b>.</div>
+    ${champTitre()}<div id="proches"></div>
+    <label class="ch">Matière/produit testé<input id="nMat" autocomplete="off"></label>
     <label class="ch">Code Sylob<input id="nSylob" autocomplete="off"></label>
     <label class="ch">Date de l'essai<input type="date" id="nDate" value="${aujourdhui()}"></label>
     <button class="b plein large" id="nOk">Créer le rapport</button>`;
   const tous = await tousLesRapports();
-  $('nTitre').oninput = () => {
-    const q = normaliser($('nTitre').value);
-    const l = q.length < 3 ? [] : tous.filter(r => { const t = normaliser(r.titre); return t === q || t.includes(q) || q.includes(t); }).slice(0, 4);
+  brancherTitre(() => {
+    const l = titresProches(tous);
     $('proches').innerHTML = l.length ? `<div class="alerte">Ce rapport existe peut-être déjà. Ajouter dedans ?${l.map(r => `<button class="b large" data-rap="${esc(r.id)}" style="background:#fff">📂 ${esc(r.titre)}</button>`).join('')}</div>` : '';
     $('proches').querySelectorAll('[data-rap]').forEach(b => b.onclick = () => ouvrirRapport(b.dataset.rap, true));
-  };
+  });
   $('nOk').onclick = async () => {
-    const t = $('nTitre').value.trim(); if (!t) return $('nTitre').focus();
+    const t = $('nTitre').value.trim(); if (!t) return (!$('nNum').value ? $('nNum') : $('nNom')).focus();
     const ex = tous.find(r => normaliser(r.titre) === normaliser(t));
     if (ex) return ouvrirRapport(ex.id, true);
     const r = { id: uid(), titre: t, matiere: $('nMat').value.trim(), codeSylob: $('nSylob').value.trim(), dateEssai: $('nDate').value, creeLe: new Date().toISOString(), redacteur: auteur(), local: true, aEnvoyer: true, utiliseLe: Date.now() };
     await ecrire('rapports', r);
     aller({ e: 'rapport', id: r.id }, true);
   };
-  setTimeout(() => $('nTitre').focus(), 50);
+  setTimeout(() => $('nNum').focus(), 50);
 }
 // rapport rangé dans la mémoire du téléphone (copié depuis la liste du PC si besoin)
 async function rapportLocal(id) {
@@ -887,7 +921,7 @@ async function pagesA4(r, vr, ecranAttendu) {
   await Promise.all(items.filter(i => i.e.type === 'photo').map(async i => { try { srcs.set(i.e.id, await srcPhoto(i.e, i.local)); } catch (_) {} }));
   const p = {
     titre: r.titre, titreDoc: en.titreDoc, couleur: en.couleur, slogan: en.slogan, logo: LOGO, parLigne: mp.photosParLigne, styles: en,
-    champs: [['dateEssai', "Date de l'essai", fmtJour(r.dateEssai)], ['redacteur', 'Rédacteur', r.redacteur], ['matiere', 'Matière', r.matiere], ['codeSylob', 'Code Sylob', r.codeSylob]].filter(c => en[c[0]] !== false).map(c => [c[1], c[2]]),
+    champs: [['dateEssai', "Date de l'essai", fmtJour(r.dateEssai)], ['redacteur', 'Rédacteur', r.redacteur], ['matiere', 'Matière/produit testé', r.matiere], ['codeSylob', 'Code Sylob', r.codeSylob]].filter(c => en[c[0]] !== false).map(c => [c[1], c[2]]),
     cats: cats.map(c => { const ss = vr.secs.filter(s => !s.masque && (c.id === '__autre' ? !ids.has(s.categorie) : s.categorie === c.id)); return { nom: c.nom, question: c.question, reponse: ss.map(s => s.reponse).filter(Boolean).join('\n'), secs: ss.map(s => ({
       titre: s.titre, meta: meta(s),
       els: items.filter(i => i.sec === s).sort((a, b) => cmpOrdre(a.e, b.e)).map(i => ({ type: i.e.type, texte: i.e.texte, riche: i.e.html && i.e.htmlPour === i.e.texte ? i.e.html : null, largeur: i.e.largeur, meta: meta(i.e), src: APERCU_RT.get(i.e.id) || srcs.get(i.e.id) || '', attrs: 'data-el="' + esc(i.e.id) + '"' }))
@@ -1442,29 +1476,28 @@ async function photoRapide(photos, pret) {
   };
   const etapeNouveau = () => {
     ouvrir(tete() + `<div class="etape">1 · Nouveau rapport</div>
-      <div class="info">ℹ️ Merci de garder <b>le même titre que la demande d'essai dans Nexplan</b>.</div>
-      <label class="ch">Titre *<input id="nTitre" autocomplete="off"></label><div id="proches"></div>
-      <label class="ch">Matière<input id="nMat" autocomplete="off"></label>
+      <div class="info">ℹ️ Recopie <b>le numéro et le nom de la demande d'essai dans Nexplan</b>.</div>
+      ${champTitre()}<div id="proches"></div>
+      <label class="ch">Matière/produit testé<input id="nMat" autocomplete="off"></label>
       <label class="ch">Code Sylob<input id="nSylob" autocomplete="off"></label>
       <label class="ch">Date de l'essai<input type="date" id="nDate" value="${aujourdhui()}"></label>
       <div class="duo"><button class="b" id="fRetour">←</button><button class="b plein" id="nOk" style="flex:3">Créer et continuer</button></div>`);
     montrer();
     $('fRetour').onclick = etapeRapport;
-    $('nTitre').oninput = () => {
-      const q = normaliser($('nTitre').value);
-      const l = q.length < 3 ? [] : tous.filter(r => { const t = normaliser(r.titre); return t === q || t.includes(q) || q.includes(t); }).slice(0, 4);
+    brancherTitre(() => {
+      const l = titresProches(tous);
       $('proches').innerHTML = l.length ? `<div class="alerte">Ce rapport existe peut-être déjà. L'utiliser ?${l.map(r => `<button class="b large" data-r="${esc(r.id)}" style="background:#fff">📂 ${esc(r.titre)}</button>`).join('')}</div>` : '';
       $('proches').querySelectorAll('[data-r]').forEach(b => b.onclick = () => { choix.r = tous.find(r => r.id === b.dataset.r); etapeCategorie(); });
-    };
+    });
     $('nOk').onclick = async () => {
-      const t = $('nTitre').value.trim(); if (!t) return $('nTitre').focus();
+      const t = $('nTitre').value.trim(); if (!t) return (!$('nNum').value ? $('nNum') : $('nNom')).focus();
       const ex = tous.find(r => normaliser(r.titre) === normaliser(t));
       if (ex) { choix.r = ex; return etapeCategorie(); }
       const r = { id: uid(), titre: t, matiere: $('nMat').value.trim(), codeSylob: $('nSylob').value.trim(), dateEssai: $('nDate').value, creeLe: new Date().toISOString(), redacteur: auteur(), local: true, aEnvoyer: true, utiliseLe: Date.now() };
       await ecrire('rapports', r);
       tous.unshift(r); choix.r = r; etapeCategorie();
     };
-    setTimeout(() => $('nTitre').focus(), 80);
+    setTimeout(() => $('nNum').focus(), 80);
   };
   const etapeCategorie = () => {
     ouvrir(tete() + `<div class="etape">2 · Quelle catégorie ?</div><p style="margin:-4px 2px 10px;font-weight:800;color:var(--nuit)">${esc(choix.r.titre)}</p>
