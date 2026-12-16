@@ -287,7 +287,7 @@ setTimeout(function () {
 </script>
 <script>
 'use strict';
-const VERSION = '1.23.0';
+const VERSION = '1.24.0';
 const PROPRIETAIRE = 'Cbotta-5d7', DEPOT = 'rapport-essai-donnees', API = 'https://api.github.com';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -689,7 +689,8 @@ async function ecranRapport() {
   $('ecran').querySelectorAll('[data-cat]').forEach(b => b.onclick = () => aller({ e: 'categorie', id: r.id, cat: b.dataset.cat }));
   if (vr) pagesA4(r, vr, 'rapport');
 }
-function categorie(id) { return categories().find(c => c.id === id) || { id, nom: 'Autres', question: '' }; }
+// « Question (ex. : exemple) » : l'exemple n'est pas affiché dans la question, il sert d'indication dans la case vide
+function decouperQuestion(q) { const m = String(q || '').match(/^(.*?)\s*\(\s*ex(?:emple)?\s*\.?\s*:?\s*([^)]*)\)\s*$/i); return m ? { q: m[1], ex: m[2].trim() } : { q: String(q || ''), ex: '' }; }function categorie(id) { return categories().find(c => c.id === id) || { id, nom: 'Autres', question: '' }; }
 async function ecranCategorie() {
   const r = await rapportAJour(vue.id); if (!r) return aller({ e: 'accueil' }, true);
   const c = categorie(vue.cat), ids = new Set(categories().map(x => x.id));
@@ -922,7 +923,7 @@ async function pagesA4(r, vr, ecranAttendu) {
   const p = {
     titre: r.titre, titreDoc: en.titreDoc, couleur: en.couleur, slogan: en.slogan, logo: LOGO, parLigne: mp.photosParLigne, styles: en,
     champs: [['dateEssai', "Date de l'essai", fmtJour(r.dateEssai)], ['redacteur', 'Rédacteur', r.redacteur], ['matiere', 'Matière/produit testé', r.matiere], ['codeSylob', 'Code Sylob', r.codeSylob]].filter(c => en[c[0]] !== false).map(c => [c[1], c[2]]),
-    cats: cats.map(c => { const ss = vr.secs.filter(s => !s.masque && (c.id === '__autre' ? !ids.has(s.categorie) : s.categorie === c.id)); return { nom: c.nom, question: c.question, reponse: ss.map(s => s.reponse).filter(Boolean).join('\n'), secs: ss.map(s => ({
+    cats: cats.map(c => { const ss = vr.secs.filter(s => !s.masque && (c.id === '__autre' ? !ids.has(s.categorie) : s.categorie === c.id)); return { nom: c.nom, question: decouperQuestion(c.question).q, reponse: ss.map(s => s.reponse).filter(Boolean).join('\n'), secs: ss.map(s => ({
       titre: s.titre, meta: meta(s),
       els: items.filter(i => i.sec === s).sort((a, b) => cmpOrdre(a.e, b.e)).map(i => ({ type: i.e.type, texte: i.e.texte, riche: i.e.html && i.e.htmlPour === i.e.texte ? i.e.html : null, largeur: i.e.largeur, meta: meta(i.e), src: APERCU_RT.get(i.e.id) || srcs.get(i.e.id) || '', attrs: 'data-el="' + esc(i.e.id) + '"' }))
     })).filter(s => s.els.length || s.titre) }; })
@@ -966,7 +967,7 @@ async function pagesA4(r, vr, ecranAttendu) {
   for (const s of vr.secs.filter(s => dansCat(s.categorie))) {
     const l = items.filter(i => i.sec === s).sort((a, b) => cmpOrdre(a.e, b.e));
     if (!l.length && !s.titre && !s.reponse) continue;
-    const q = c.question && s.reponse ? `<span>${esc(c.question)} : <b>${esc(s.reponse)}</b></span>` : (s.reponse ? `<span>${esc(s.reponse)}</span>` : '');
+    const q = c.question && s.reponse ? `<span>${esc(decouperQuestion(c.question).q)} : <b>${esc(s.reponse)}</b></span>` : (s.reponse ? `<span>${esc(s.reponse)}</span>` : '');
     // pas de sections : un titre / une réponse éventuels s'affichent comme un commentaire
     if (s.titre || q) h += `<div class="el${s.masque ? ' masque' : ''}"><div class="m">🕒 ${s.creeLe ? esc(fmtDH(s.creeLe)) : ''}${s.auteur ? ' · ' + esc(s.auteur) : ''}</div><div class="tx">${s.titre ? '<b>' + esc(s.titre) + '</b> ' : ''}${q}</div></div>`;
     h += l.map(carte).join('');
