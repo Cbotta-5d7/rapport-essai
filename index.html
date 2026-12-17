@@ -50,6 +50,9 @@
   .ligne .val-ok, .ligne .val-revoir { display:inline-block; font-style:normal; font-size:12px; font-weight:800; border-radius:999px; padding:2px 9px; margin-top:5px; align-self:flex-start; }
   .ligne .val-ok { background:#1e9e4a; color:#fff; }
   .ligne .val-revoir { background:#f08a00; color:#fff; }
+  .ligne .val-ann { display:inline-block; font-style:normal; font-size:12px; font-weight:800; border-radius:999px; padding:2px 9px; margin-top:5px; align-self:flex-start; background:#7d7a90; color:#fff; }
+  .ligne.annule { background:#f1f0f4 !important; border-left-color:#7d7a90 !important; }
+  .ligne.annule b { color:#7d7a90; text-decoration:line-through; }
   .ligne .t { flex:1; min-width:0; }
   .ligne .t b { display:block; color:var(--nuit); font-size:16.5px; }
   .ligne .t span { display:block; font-size:13px; color:var(--doux); margin-top:2px; }
@@ -287,7 +290,7 @@ setTimeout(function () {
 </script>
 <script>
 'use strict';
-const VERSION = '1.24.0';
+const VERSION = '1.25.0';
 const PROPRIETAIRE = 'Cbotta-5d7', DEPOT = 'rapport-essai-donnees', API = 'https://api.github.com';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -495,8 +498,8 @@ function ligneRapport(r) {
   const sous = [fmtJour(r.dateEssai), r.matiere, r.codeSylob].filter(Boolean).join(' · ');
   // validé sur le PC : en vert ; modifié depuis : en orange
   const v = r.validation || (rapportsDistants().find(x => x.id === r.id) || {}).validation || '';
-  const etiq = v === 'ok' ? '<em class="val-ok">✓ Validé</em>' : v === 'revoir' ? '<em class="val-revoir">⚠ À revalider</em>' : '';
-  return `<button class="ligne${v === 'ok' ? ' valide' : v === 'revoir' ? ' arevoir' : ''}" data-rap="${esc(r.id)}"><span class="t"><b>${esc(r.titre)}</b><span>${esc(sous || '—')}</span>${etiq}</span><span class="chev">›</span></button>`;
+  const etiq = v === 'ok' ? '<em class="val-ok">✓ Clôturé</em>' : v === 'annule' ? '<em class="val-ann">✕ Annulé</em>' : v === 'revoir' ? '<em class="val-revoir">⚠ Modifié après la clôture</em>' : '';
+  return `<button class="ligne${v === 'ok' ? ' valide' : v === 'revoir' ? ' arevoir' : v === 'annule' ? ' annule' : ''}" data-rap="${esc(r.id)}"><span class="t"><b>${esc(r.titre)}</b><span>${esc(sous || '—')}</span>${etiq}</span><span class="chev">›</span></button>`;
 }
 function lierRapports() { $('ecran').querySelectorAll('[data-rap]').forEach(b => b.onclick = () => ouvrirRapport(b.dataset.rap)); }
 async function tousLesRapports() {
